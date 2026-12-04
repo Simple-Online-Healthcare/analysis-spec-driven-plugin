@@ -8,15 +8,32 @@ alone does not count toward the minimum.
 
 The **visual brief** is part of the agreed design. Decide what picture answers the
 question before the analysis queries run, so they return the data it needs. Read-only
-exploration may inform this choice during Design.
+exploration may inform this choice during Design. For each visual the brief states the
+**claim it carries** (one sentence, usually its title), the **chart function** that shows
+it, and the results it needs.
 
-| The report needs to show | Use |
-|--------------------------|-----|
-| How a number compares between groups or periods | Grouped bar chart |
-| How a number changes over time or over days since an event | Line or bar chart by time |
-| How a total breaks into parts | Stacked bar (state the denominator) |
-| A journey, process or decision path the reader must follow | Flowchart |
-| Which step in a process loses the most | Flowchart annotated with counts, or a funnel bar |
+### Chart-type rules
+
+1. **Never a pie chart.** Use a stacked bar for parts of a total, or a ranked bar.
+2. **Plot time as time.** A measure over contiguous periods (days, weeks or months in
+   sequence, or days since an event) is a line on a real time axis. Bars over time are
+   only for periods that are not contiguous, or at most three points, such as before,
+   during and after an event. `bar()` refuses anything else.
+3. **Plot the point the story makes.** Pick the chart that shows the relationship the
+   headline claims, not just the inputs to it. If the claim is that two measures move
+   together, that is a correlation: plot one against the other. If the claim is about the
+   gap between two lines, plot the gap, alone or under the two lines. A reader should see
+   the claim without comparing two charts in their head.
+
+| The claim is | Use |
+|--------------|-----|
+| A measure changed over time, or after an event | `timeseries()`, with the event marked |
+| Two measures move together | `scatter()` of one against the other |
+| One group pulled ahead of, fell behind or diverged from another | `delta()`: the difference over time with a zero line; `with_series=True` adds the two lines above it |
+| Groups differ, or at most three periods differ | `bar()`, grouped |
+| A total breaks into parts | `stacked_bar()`, with the denominator in the subtitle |
+| A ranked list, or which step of a process loses the most | `hbar()`, with the step that matters in `highlight` |
+| A journey, process or decision path the reader must follow | Flowchart (below) |
 
 One or two clear visuals beat a page of competing charts. Three is a typical maximum; more
 needs a reason stated in the visual brief.
@@ -54,45 +71,61 @@ naming the population, period and what each bar or point counts (the total), lab
 - Keep percentages at a useful precision, with counts where sample size matters.
 - A chart meant to circulate on its own, such as on a slide, carries enough context for
   that use.
-- Use a colour-blind-safe palette. The team's existing charts use `#0072b2` (blue) and
-  `#b45309` (orange) on white with dark text.
-- Have a text description (`<title>` and `<desc>` in SVG) so it is accessible. The
-  description does not correct a misleading visible image.
-- Be generated from saved results, never from numbers typed by hand.
+- Use the shared palette in `charts.py` (colour-blind safe: `#0072B2` blue and `#B45309`
+  orange first, on white with dark text). Do not pick colours per chart.
+- Have a text description (`<title>` and `<desc>` in SVG) so it is accessible. `charts.py`
+  writes them from `title` and `alt`. The description does not correct a misleading
+  visible image.
+- Be generated from saved results with `charts.py`, never from numbers typed by hand.
 
-## Charts: SVG from saved results, PNG for publishing
+## Charts: the shared chart module
 
-The team's existing studies build charts with the Python standard library only. Keep
-that: no extra packages to install.
+Every chart is built with `scripts/charts.py` in this skill (matplotlib; install with
+`python3 -m pip install --user -r requirements.txt` from the plugin root). It fixes the
+palette, fonts, sizes and layout, and enforces the rules above: required title, subtitle,
+axis titles and description; no gridlines; no values on marks; gaps for small counts; no
+pie chart; no bars for contiguous time.
 
-1. `render_visuals.py` reads the exact results versions mapped to each visual in
-   `evidence_index.md`, including dated reruns, and writes SVG into `visuals/`. Record
-   those input filenames; do not automatically choose the original or latest file.
-2. It has a `--check` mode that verifies the existing SVGs match the results without
-   rewriting them, and checks that no active or external content is embedded.
-3. Convert for publishing:
+1. At Run, **copy `charts.py` into the analysis folder root**, beside `render_visuals.py`.
+   The pack then re-runs with the version it was built with, whatever plugin version is
+   installed later. Do not edit the copy; fix the plugin and copy again.
+2. `render_visuals.py` loads the exact results versions mapped to each visual in
+   `evidence_index.md`, including dated reruns, with `Charts.load`. Name those files
+   explicitly; do not automatically choose the original or latest file.
 
-   ```bash
-   rsvg-convert -w 1600 visuals/chart.svg -o visuals/chart.png
+   ```python
+   import sys
+   from charts import Charts, Event
+
+   c = Charts("visuals", check="--check" in sys.argv)
+   rows = c.load("main_comparison_results.json")
+   c.timeseries("weekly_rate", rows, x="week", y="rate", series="group",
+                title="<the finding>", subtitle="<population, period, total>",
+                x_label="Week starting", y_label="Conversion rate (%)", percent=True,
+                events=[Event("<start>", "<end>", "Price test")],
+                min_count=("journeys", 100), alt="<what the chart shows>")
+   c.finish()
    ```
 
-   If `rsvg-convert` is not installed, headless Chrome gives the same result at 2x scale and
-   uses the system fonts (tested on macOS):
+   Rows you compute from loaded rows (a join, a filter, a ratio) go through
+   `Charts.derive(new_rows, *parent_rows)` so the chart still traces to its files. Rows
+   that did not come from `load` or `derive` are refused.
+3. Each chart writes `visuals/<name>.png` (published), `visuals/<name>.svg` and
+   `visuals/<name>.data.json`: the exact values plotted, the labels, and the SHA-256 of
+   every results file used.
+4. `python3 render_visuals.py --check` writes nothing. It recomputes each chart's values
+   from the results files, compares them with `<name>.data.json`, checks the SVG has no
+   active or external content, and exits non-zero on any difference. A restyle never
+   fails the check; a changed number, label or source always does. Run it before every
+   handover.
 
-   ```bash
-   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
-     --force-device-scale-factor=2 --window-size=<width>,<height> \
-     --screenshot=visuals/chart.png visuals/chart.svg
-   ```
+PNG goes into Confluence; it is safer there than SVG. The PNG is 1600 px wide, so no
+conversion step is needed. The `--check` mode may live in a script that renders the
+report as well (for example `render_report.py --check`). What matters is that one command
+proves the visuals match the saved results.
 
-   The check mode may live in the script that renders the report when charts and report are
-   built together (for example `render_report.py --check`). What matters is that one command
-   proves the visuals match the saved results.
-
-   PNG is safer than SVG in Confluence.
-
-The team's earlier studies include a worked example: a stdlib generator with a `--check`
-mode (`render_tables.py`) that builds two SVG charts from saved aggregates.
+If a chart needs something the module does not do, add it to the module in this plugin
+by pull request rather than drawing that chart by hand.
 
 ## Flowcharts
 
@@ -104,7 +137,7 @@ flowchart LR
     stepOne[Plain-English step] --> stepTwo[Next step]
 ```
 
-Render to PNG with the mermaid CLI, using an installed Chrome and skipping Puppeteer's
+Render to PNG with the mermaid CLI, which draws through headless Chrome. Use an installed Chrome and skip Puppeteer's
 browser download. Create a `puppeteer.json` first. Keep it in `visuals/`, or anywhere else
 and pass its **absolute path** to `-p`. Adjust `executablePath` if Chrome is installed
 elsewhere.
@@ -127,8 +160,8 @@ Verified on macOS with mermaid-cli 12.2.0. Notes from that test:
   `executablePath` at a different browser than the one you installed.
 - A left-to-right flow of six boxes renders as a thin banner. Prefer `flowchart TD` or
   fewer boxes so the text stays large enough to read in a report.
-- If the CLI will not run on your machine, draw the flowchart as SVG with the same stdlib
-  approach as the charts.
+- If the CLI will not run on your machine, ask whether a chart can carry the point
+  instead; a flowchart drawn by hand cannot be checked against results.
 
 Keep flowcharts to one idea. Use plain words in the boxes, not field names. Mermaid
 rules: no spaces in node IDs, quote labels containing brackets or punctuation. Put a
@@ -142,8 +175,8 @@ Readers see the visual inside a page column, so text that looks fine in the PNG 
 on the page. In the Confluence test, a chart at 80% width and a six-box left-to-right
 flowchart were both hard to read. So:
 
-- Build charts with large text (the smallest label should still be legible at about
-  700 px wide) and publish them at full column width.
+- `charts.py` sizes chart text to stay legible at about 700 px wide. Publish charts at
+  full column width.
 - Keep a flowchart to about four boxes across, or use `flowchart TD` so it grows downwards.
 - Look at the rendered page, not only the PNG, before delivery.
 - For mermaid text size, put a config file beside the diagram and pass it with `-c`:
@@ -152,8 +185,8 @@ flowchart were both hard to read. So:
   wraps the text into narrow, very tall boxes, so raise `wrappingWidth` with it and keep each
   label to about two short lines. Check the result is wider than tall.
 - Keep terms identical across the text, chart, flowchart and tables (for example "renewal
-  cycles", not "renewals" in one place). Longer labels can collide on a chart: wrap them
-  over three lines and look at the render.
+  cycles", not "renewals" in one place). `charts.py` wraps long category labels over up to
+  three lines; still look at the render for collisions.
 
 ## Inspect before delivery
 
@@ -163,6 +196,7 @@ and denominator are visible. Do not assume a sandbox image path exists. Verify i
 
 ## Saving
 
-Save the chart/flow sources (`.svg`, `.mmd`) and the PNGs in `visuals/`. The generating
-script, `render_visuals.py`, sits at the analysis folder root (see `evidence-pack.md`).
-Confluence is a publishing target, not the source of truth.
+Save the chart outputs (`.png`, `.svg`, `.data.json`) and flowchart sources and PNGs
+(`.mmd`, `.png`) in `visuals/`. `render_visuals.py` and the copied `charts.py` sit at the
+analysis folder root (see `evidence-pack.md`). Confluence is a publishing target, not the
+source of truth.

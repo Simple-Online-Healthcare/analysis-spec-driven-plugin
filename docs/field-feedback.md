@@ -358,3 +358,48 @@ mandatory "Where it sits" column filled every such report with "roadmap not chec
 "not scheduled", which reads as a gap. The column now appears only when `methodology.md`
 records a related roadmap item. The rule against claiming work "will be done" without a
 recorded commitment is unchanged (`AGENTS.md` §7).
+
+---
+
+## Chart-type rules and a shared chart module (December 2026)
+
+### Observations
+
+1. **Charts were drawn by hand for each study.** Each pack wrote its own SVG generator, so
+   palette, sizes and layout drifted between reports, and every rule in `visuals.md` had
+   to be re-implemented and re-checked by eye.
+2. **Chart type was left to taste.** The guidance allowed "line or bar chart by time", so
+   contiguous weekly series could appear as bars. Nothing stopped a pie chart.
+3. **Charts showed inputs, not the claim.** A finding that two measures move together, or
+   that a gap between groups widened, was shown as two separate lines, leaving the reader
+   to work out the relationship.
+
+### Correct pattern
+
+- Never a pie chart.
+- Time plotted as time: a line on a time axis. Bars over time only for periods that are
+  not contiguous, or at most three points (before, during, after).
+- Plot the point the story makes: co-movement as a scatter of one measure against the
+  other; a gap as the difference over time, alone or under the two lines.
+- Every chart built with one shared module from saved results, with a data-level check.
+
+### Plugin actions taken
+
+| File | Change |
+|---|---|
+| `skills/report-writing/scripts/charts.py` | New shared chart module (matplotlib): fixed palette, fonts, 1600 px width; `timeseries`, `delta`, `scatter`, `bar`, `stacked_bar`, `hbar`; no pie; `bar` refuses more than three contiguous periods; required title, subtitle, axis titles and description; gaps for small counts; `.data.json` per chart and a `--check` mode that compares plotted values with the results files |
+| `requirements.txt` | New: `matplotlib>=3.8,<4` |
+| `skills/report-writing/references/visuals.md` | Chart-type rules and claim-to-chart table; the module, copy-into-pack and check mode replace the stdlib SVG and `rsvg-convert` steps |
+| `skills/report-writing/SKILL.md` | Visuals section states the three rules and names the module |
+| `skills/analysis-workflow/SKILL.md` | Visual brief names each visual's claim and chart function; Run copies the module and runs `--check` |
+| `skills/analysis-workflow/references/evidence-pack.md` | Layout adds `charts.py` and `.data.json` per chart |
+| `AGENTS.example.md` | Profile chart tooling row; §6 requires the module and the chart-type rules |
+| `agents/report-checker.md` | Checks the chart-type rules and runs `--check`; pie, bars for contiguous time and a failing check are High; a chart that does not show its claim, or one built by hand, is Medium |
+| `skills/analysis-setup/SKILL.md`, `README.md` | matplotlib replaces `rsvg-convert` |
+| `tests/test_charts.py` | New behaviour tests for the module (skipped without matplotlib) |
+
+### Open
+
+- Earlier packs keep their own stdlib chart scripts. They are evidence and stay as they
+  are; only new charts use the module.
+- Not yet used on a real report. Rendered and inspected on placeholder data only.

@@ -17,8 +17,10 @@ analyses/<dd-mm-yy>-<slug>/
   final_verification.md      what was checked, what was not, what remains limited
   executive_study.md         the report (see report-writing)
   report/                    optional: a report rewritten after verification, with its charts
-  visuals/                   PNG, SVG and flow-diagram source used in the report
-  render_visuals.py          stdlib script that builds the visuals from saved results
+  visuals/                   per chart: PNG, SVG and .data.json (values plotted, sources);
+                             flowchart .mmd and PNG
+  render_visuals.py          builds the visuals from saved results with charts.py
+  charts.py                  copy of the plugin's shared chart module, unedited
 ```
 
 `<topic>` names a step in plain words (`completeness`, `reasons`, `main_comparison`). Keep
@@ -80,9 +82,11 @@ their size, and the limits that remain. State plainly what was **not** checked.
 The report. See the `report-writing` skill. Measured values come from their cited saved
 results version; design dates come from `methodology.md` or the executed SQL.
 
-### visuals/ and render_visuals.py
-Visuals are generated from the saved results by the script. The script has a `--check`
-mode that verifies the existing outputs match the results without rewriting them. See
+### visuals/, render_visuals.py and charts.py
+Visuals are generated from the saved results by `render_visuals.py`, using the copy of
+`charts.py` in the folder. Each chart's `.data.json` holds the exact values plotted and
+the SHA-256 of each results file used. `python3 render_visuals.py --check` recomputes the
+values and compares them without rewriting anything. See
 `report-writing/references/visuals.md`.
 
 ## SQL hashing (one procedure)

@@ -34,7 +34,7 @@ here.
 | `AGENTS.example.md` | The mandatory, blocking rules plus an **Analysis Profile** (the only team-specific block). Copy to your analysis repo root as `AGENTS.md` and edit the Profile. |
 | `skills/analysis-workflow/` | The workflow skill. Routes by intent and runs the phases. |
 | `skills/analysis-setup/` | The instruction book. Checks a new teammate's setup step by step and tells them exactly what to do. |
-| `skills/report-writing/` | How reports are written: plain English, visuals, length, template, Confluence publishing. Includes `references/plain-writing.md` (the plain-words list and writing rules) and `scripts/count_words.py` (the one word count every checker uses). |
+| `skills/report-writing/` | How reports are written: plain English, visuals, length, template, Confluence publishing. Includes `references/plain-writing.md` (the plain-words list and writing rules), `scripts/charts.py` (the shared chart module every report's charts are built with) and `scripts/count_words.py` (the one word count every checker uses). |
 | `agents/replay-verifier` | Re-runs saved SQL and compares to saved results. |
 | `agents/method-reviewer` | Checks the design against the method rules. |
 | `agents/report-checker` | Reads the report as a decision maker first, then checks words, visuals, traceability and what each claim means. |
@@ -75,8 +75,8 @@ as contributions rather than forks.
   [`skills/report-writing/references/atlassian-token-setup.md`](skills/report-writing/references/atlassian-token-setup.md).
   Never commit the token. Without it,
   use route B (manual drag-in).
-- For charts: Python 3 and `rsvg-convert`. For flowcharts: `node`/`npx` for the mermaid
-  CLI, or draw them as SVG.
+- For charts: Python 3 and matplotlib (`python3 -m pip install --user -r requirements.txt`).
+  For flowcharts: `node`/`npx` for the mermaid CLI and Google Chrome.
 
 ## Install
 
