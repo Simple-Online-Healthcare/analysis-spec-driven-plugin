@@ -139,9 +139,12 @@ a recommendation on, do not invent one. Ask who owns it.
 
 **The visual brief.** Before the analysis queries, decide what the report needs to show
 and which visual shows it (see `report-writing/references/visuals.md`). At least
-`max(1, Profile minimum)`. A comparison over time or between groups suggests a chart;
-a journey or a process suggests a flowchart. List what data each visual needs so the
-queries produce it.
+`max(1, Profile minimum)`. For each visual, write the claim it carries in one sentence,
+then pick the chart that shows that claim: a measure over time is a line
+(`timeseries`); two measures that move together are a scatter of one against the other;
+a gap between groups is the difference over time (`delta`); a journey or process is a
+flowchart. Never a pie chart, and no bars for more than three contiguous periods. List
+what data each visual needs so the queries produce it.
 
 **The agreed design.** When nothing left would change what is measured, write it in your
 reply and save it in `methodology.md`:
@@ -150,7 +153,7 @@ reply and save it in `methodology.md`:
 - **Population and definitions:** who, when, unit, denominator, follow-up, cutoff.
 - **Done when:** the checks that prove the work, each marked **Objective** (checkable
   against ground truth or a recomputation) or **Needs-human** (a judgement).
-- **Visual brief:** each visual and the data it needs.
+- **Visual brief:** each visual's claim, its chart function, and the data it needs.
 - **Risks and known limits** from Frame.
 
 This design is what `method-reviewer` and `replay-verifier` check against.
@@ -168,7 +171,9 @@ Follow `references/evidence-pack.md` for the file shapes.
   query ID, SHA-256 of the SQL body, and the cutoff. No personal or record-level data.
 - Record source **freshness** at run time and the code or definition revision used.
 - Record every scratch object created and keep it in the user's scratch schema.
-- Build the visuals **from the saved results**, never from numbers typed by hand.
+- Build the visuals **from the saved results**, never from numbers typed by hand. Copy
+  `report-writing/scripts/charts.py` into the analysis folder, write `render_visuals.py`
+  with it, and run `python3 render_visuals.py --check` after building.
 - Maintain `evidence_index.md` as you go: artifact, what it establishes, execution
   boundary (what was and was not run).
 

@@ -59,7 +59,7 @@ Run each and read the result. Do not install anything without asking.
 | Git | `git --version` | saving work | Ask the person to install Git, then re-run this step |
 | GitHub command-line tool | `gh --version`, then `gh auth status` | opening pull requests | If not signed in, the person runs `gh auth login` in their own terminal (it asks questions, so it cannot run through chat) |
 | Python 3 | `python3 --version` | building charts | Ask the person to install Python 3 |
-| Chart converter | `rsvg-convert --version`, or Google Chrome installed | turning charts into images | Either works. On a Mac: offer `brew install librsvg` and ask permission, or use headless Chrome (see `report-writing/references/visuals.md`) |
+| Chart library | `python3 -c "import matplotlib; print(matplotlib.__version__)"` (3.8 or later) | building charts with the shared chart module | Ask permission, then `python3 -m pip install --user -r requirements.txt` from the plugin folder |
 | Node | `npx --version` | flowcharts (optional) | Optional. Flowcharts can also be drawn without it |
 
 ### 3. The analysis repository
