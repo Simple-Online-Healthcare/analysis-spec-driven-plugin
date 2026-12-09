@@ -127,7 +127,8 @@ class ChartsTests(unittest.TestCase):
 
     def test_palette_and_publishing_width(self):
         palette = self.charts.STYLE["palette"]
-        self.assertEqual(palette[:2], ["#0072B2", "#B45309"])
+        self.assertEqual(palette, ["#0072B2", "#E69F00", "#009E73", "#56B4E9", "#CC79A7",
+                                   "#D55E00"])
         self.build_timeseries(self.make())
         header = (self.dir / "visuals/weekly.png").read_bytes()[16:24]
         self.assertEqual(struct.unpack(">II", header)[0], 1600)
@@ -150,6 +151,132 @@ class ChartsTests(unittest.TestCase):
         self.assertEqual(diff["name"], "B minus A")
         self.assertEqual([None if v is None else round(v, 6) for v in diff["y"]],
                          [0.1, None, 0.1, 0.1])
+
+    # Review fixes on PR #5 ------------------------------------------------------
+
+    def test_months_written_yyyy_mm_count_as_time(self):
+        rows = [{"month": f"2026-{m:02d}", "rate": 0.1} for m in range(1, 13)]
+        self.write("monthly_results.json", rows)
+        c = self.make()
+        with self.assertRaisesRegex(self.charts.ChartError, "timeseries"):
+            c.bar("months", c.load("monthly_results.json"), x="month", y="rate", **LABELS)
+
+    def test_numbered_periods_follow_the_time_rule_when_declared(self):
+        rows = [{"day": d, "rate": 0.1} for d in (0, 1, 2, 3, 4)]
+        self.write("days_results.json", rows)
+        c = self.make()
+        loaded = c.load("days_results.json")
+        with self.assertRaisesRegex(self.charts.ChartError, "timeseries"):
+            c.bar("days", loaded, x="day", y="rate", x_is_time=True, **LABELS)
+        spread = self.charts.Charts.derive(
+            [{"day": d, "rate": 0.1} for d in (1, 7, 30, 90)], loaded)
+        c.bar("spread", spread, x="day", y="rate", x_is_time=True, **LABELS)
+
+    def test_non_finite_numbers(self):
+        number = self.charts._number
+        self.assertIsNone(number(float("nan")))
+        self.assertIsNone(number("nan"))
+        for bad in (float("inf"), "inf", "-Infinity"):
+            with self.subTest(bad=bad), self.assertRaises(self.charts.ChartError):
+                number(bad)
+
+    def test_scatter_checks_sources_and_columns(self):
+        c = self.make()
+        with self.assertRaisesRegex(self.charts.ChartError, "Charts.load"):
+            c.scatter("plain", [{"a": 1, "b": 2}], x="a", y="b", x_label="A", **LABELS)
+        rows = c.load("weekly_results.json")
+        with self.assertRaisesRegex(self.charts.ChartError, "missing column"):
+            c.scatter("typo", rows, x="rat", y="n", x_label="Rate", **LABELS)
+
+    def test_stacked_bar_refuses_gaps_but_keeps_real_zeros(self):
+        rows = [{"plan": p, "part": s, "share": v} for p, s, v in (
+            ("Monthly", "Kept", 0.6), ("Monthly", "Paused", 0.0), ("Monthly", "Left", 0.4),
+            ("Yearly", "Kept", 0.8), ("Yearly", "Left", 0.2))]
+        self.write("stack_results.json", rows)
+        c = self.make()
+        loaded = c.load("stack_results.json")
+        with self.assertRaisesRegex(self.charts.ChartError, "gap"):
+            c.stacked_bar("gappy", loaded, x="plan", y="share", series="part", **LABELS)
+        whole = self.charts.Charts.derive(
+            rows + [{"plan": "Yearly", "part": "Paused", "share": 0}], loaded)
+        c.stacked_bar("whole", whole, x="plan", y="share", series="part", **LABELS)
+
+    def test_min_count_column_must_exist(self):
+        c = self.make()
+        with self.assertRaisesRegex(self.charts.ChartError, "min_count column"):
+            c.timeseries("typo", c.load("weekly_results.json"), x="week", y="rate",
+                         series="group", x_label="Week", min_count=("journeys", 100),
+                         **LABELS)
+
+    def test_check_fails_when_the_units_change(self):
+        self.build_timeseries(self.make())
+        c = self.make(check=True)
+        c.timeseries("weekly", c.load("weekly_results.json"), x="week", y="rate",
+                     series="group", x_label="Week starting", percent=False,
+                     min_count=("n", 100), **LABELS)
+        self.assertFalse(c.finish(exit=False))
+        self.assertTrue(any("'percent'" in f for f in c.failures))
+
+    def test_missing_periods_become_gaps(self):
+        rows = [{"week": w, "rate": 0.2} for w in ("2026-01-05", "2026-01-12", "2026-01-26")]
+        self.write("holey_results.json", rows)
+        c = self.make()
+        c.timeseries("holey", c.load("holey_results.json"), x="week", y="rate",
+                     x_label="Week starting", **LABELS)
+        data = json.loads((self.dir / "visuals/holey.data.json").read_text())
+        self.assertEqual(data["series"][0]["x"],
+                         ["2026-01-05", "2026-01-12", "2026-01-19", "2026-01-26"])
+        self.assertEqual(data["series"][0]["y"], [0.2, 0.2, None, 0.2])
+        months = [{"m": m, "rate": 0.1} for m in ("2026-01", "2026-02", "2026-04")]
+        self.write("months_results.json", months)
+        c.timeseries("months", c.load("months_results.json"), x="m", y="rate",
+                     x_label="Month", **LABELS)
+        data = json.loads((self.dir / "visuals/months.data.json").read_text())
+        self.assertEqual(data["series"][0]["x"], ["2026-01", "2026-02", "2026-03", "2026-04"])
+        self.assertEqual(data["series"][0]["y"], [0.1, 0.1, None, 0.1])
+
+    def test_irregular_points_are_not_filled(self):
+        rows = [{"week": w, "rate": 0.2} for w in ("2026-01-05", "2026-01-15", "2026-01-26")]
+        self.write("odd_results.json", rows)
+        c = self.make()
+        c.timeseries("odd", c.load("odd_results.json"), x="week", y="rate",
+                     x_label="Week starting", **LABELS)
+        data = json.loads((self.dir / "visuals/odd.data.json").read_text())
+        self.assertEqual(data["series"][0]["x"], ["2026-01-05", "2026-01-15", "2026-01-26"])
+
+    def test_check_fails_when_the_image_is_replaced(self):
+        self.build_timeseries(self.make())
+        png = self.dir / "visuals/weekly.png"
+        png.write_bytes(png.read_bytes() + b"\0")
+        c = self.make(check=True)
+        self.build_timeseries(c)
+        self.assertFalse(c.finish(exit=False))
+        self.assertTrue(any("weekly.png is not the image" in f for f in c.failures))
+
+    def test_restyle_does_not_fail_the_check(self):
+        self.build_timeseries(self.make())
+        self.charts.STYLE["palette"] = list(reversed(self.charts.STYLE["palette"]))
+        self.build_timeseries(self.make())  # a restyle re-renders all three files
+        c = self.make(check=True)
+        self.build_timeseries(c)
+        self.assertTrue(c.finish(exit=False), c.failures)
+
+    def test_event_handler_check_reads_attributes_not_text(self):
+        c = self.make()
+        c.timeseries("words", c.load("weekly_results.json"), x="week", y="rate",
+                     series="group", x_label="Week", min_count=("n", 100),
+                     title="Onboarding= and onload= in a title are just words",
+                     subtitle=LABELS["subtitle"], y_label=LABELS["y_label"],
+                     alt="A description mentioning onclick=")
+        svg = (self.dir / "visuals/words.svg").read_text()
+        self.assertIsNone(self.charts.svg_problem(svg))
+        for bad in ('<rect onclick="x"/>', '<use xlink:href="https://x.y/a#b"/>',
+                    '<rect style="fill:url(https://x.y/p)"/>'):
+            with self.subTest(bad=bad):
+                self.assertIsNotNone(
+                    self.charts.svg_problem(svg.replace("</svg>", bad + "</svg>")))
+        self.assertIsNotNone(self.charts.svg_problem(
+            '<!DOCTYPE s [<!ENTITY a "x">]><svg xmlns="http://www.w3.org/2000/svg"/>'))
 
 
 if __name__ == "__main__":

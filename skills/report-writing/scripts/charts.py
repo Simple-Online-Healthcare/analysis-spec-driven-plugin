@@ -41,7 +41,7 @@ Requires matplotlib (see requirements.txt at the plugin root). No pandas.
 """
 
 from collections import OrderedDict, namedtuple
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import hashlib
 import json
 import math
@@ -49,6 +49,7 @@ from pathlib import Path
 import re
 import sys
 import textwrap
+from xml.etree import ElementTree
 
 import matplotlib
 
@@ -61,9 +62,9 @@ from matplotlib.ticker import FuncFormatter, MaxNLocator  # noqa: E402
 CHARTS_VERSION = "1.0.0"
 
 STYLE = {
-    # Colour-blind safe. The team's existing blue and orange come first; grey is for
-    # context or "other" series.
-    "palette": ["#0072B2", "#B45309", "#009E73", "#CC79A7", "#56B4E9", "#6B7280"],
+    # Okabe-Ito, the standard colour-blind-safe palette, in its usual order. Series take
+    # colours in this order; use `muted` for context lines, never a palette colour.
+    "palette": ["#0072B2", "#E69F00", "#009E73", "#56B4E9", "#CC79A7", "#D55E00"],
     "text": "#1F2937",
     "muted": "#6B7280",
     "background": "#FFFFFF",
@@ -150,8 +151,10 @@ def _parse_time(value):
         return value
     if isinstance(value, date):
         return datetime(value.year, value.month, value.day)
-    if isinstance(value, str) and re.match(r"^\d{4}-\d{2}-\d{2}", value):
+    if isinstance(value, str) and re.match(r"^\d{4}-\d{2}(-\d{2})?", value):
         text = value.replace("Z", "+00:00")
+        if re.fullmatch(r"\d{4}-\d{2}", text):
+            text += "-01"  # a month such as "2026-01"
         try:
             return datetime.fromisoformat(text)
         except ValueError:
@@ -185,16 +188,23 @@ def _contiguous(times):
 
 
 def _number(value):
+    """A number, None for a missing value or NaN. Infinity is an error, not a gap."""
     if value is None:
         return None
     if isinstance(value, bool):
         raise ChartError(f"Expected a number, got {value!r}")
     if isinstance(value, (int, float)):
-        return None if isinstance(value, float) and math.isnan(value) else value
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        raise ChartError(f"Expected a number, got {value!r}") from None
+        number = value
+    else:
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            raise ChartError(f"Expected a number, got {value!r}") from None
+    if isinstance(number, float) and math.isnan(number):
+        return None
+    if isinstance(number, float) and math.isinf(number):
+        raise ChartError(f"Expected a finite number, got {value!r}")
+    return number
 
 
 def _format_number(value, _pos=None):
@@ -234,7 +244,74 @@ def _category_label(value, width, month_only=False):
 
 
 def _jsonable(value):
-    return json.loads(json.dumps(value, default=str))
+    return json.loads(json.dumps(value, default=str, allow_nan=False))
+
+
+def _sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _complete_periods(data):
+    """Add every period missing between the first and last as None, so it is drawn as a
+    gap rather than a line straight across it.
+
+    The step is one month for month-start dates, otherwise the smallest gap between the
+    points: a day, a week, or 1 for whole-number periods such as "days since". When there
+    is no regular grid (points not a whole number of steps apart, or fractional numbers)
+    the data is returned unchanged, and so it is when filling would not keep every
+    measured point.
+    """
+    xs = [v for xs_, _ in data.values() for v in xs_ if v is not None]
+    if _is_time_axis(xs):
+        key = _parse_time
+        points = sorted({key(v) for v in xs})
+        if len(points) < 2:
+            return data
+        if all(t.day == 1 and t.time() == datetime.min.time() for t in points):
+            first = points[0].year * 12 + points[0].month - 1
+            last = points[-1].year * 12 + points[-1].month - 1
+            grid = [points[0].replace(year=m // 12, month=m % 12 + 1)
+                    for m in range(first, last + 1)]
+        else:
+            gaps = [(b - a).total_seconds() for a, b in zip(points, points[1:])]
+            step = min(gaps)
+            if step <= 0 or any(g % step for g in gaps):
+                return data
+            count = int((points[-1] - points[0]).total_seconds() // step) + 1
+            grid = [points[0] + timedelta(seconds=step * i) for i in range(count)]
+        sample = xs[0]
+
+        def label(t):
+            if isinstance(sample, str) and len(sample) == 7:
+                return t.strftime("%Y-%m")
+            if isinstance(sample, str) and len(sample) == 10:
+                return t.strftime("%Y-%m-%d")
+            return t.isoformat()
+    elif xs and all(isinstance(v, int) and not isinstance(v, bool) for v in xs):
+        key = int
+        points = sorted(set(xs))
+        if len(points) < 2:
+            return data
+        gaps = [b - a for a, b in zip(points, points[1:])]
+        step = min(gaps)
+        if any(g % step for g in gaps):
+            return data
+        grid = list(range(points[0], points[-1] + 1, step))
+
+        def label(t):
+            return t
+    else:
+        return data
+    if len(grid) > 10000:
+        return data
+    completed = OrderedDict()
+    for name, (series_x, series_y) in data.items():
+        present = {key(x): (x, y) for x, y in zip(series_x, series_y)}
+        if not set(present) <= set(grid):
+            return data  # never drop a measured point to make a grid
+        pairs = [present.get(g, (label(g), None)) for g in grid]
+        completed[name] = ([p[0] for p in pairs], [p[1] for p in pairs])
+    return completed
 
 
 # ---------------------------------------------------------------- the class
@@ -289,9 +366,10 @@ class Charts:
         """A measure over contiguous time. Gaps stay gaps; small counts are left out."""
         self._require(title=title, subtitle=subtitle, x_label=x_label, y_label=y_label,
                       alt=alt)
-        data = self._extract(rows, x, y, series, min_count, order)
+        data = _complete_periods(self._extract(rows, x, y, series, min_count, order))
         payload = self._payload("timeseries", name, rows, title, subtitle, x_label,
-                                y_label, alt, data, events=events, min_count=min_count)
+                                y_label, alt, data, events=events, min_count=min_count,
+                                percent=percent)
         if self._checked(name, payload):
             return
         fig, ax = self._figure(size, title, subtitle)
@@ -315,7 +393,7 @@ class Charts:
                       alt=alt)
         if with_series:
             self._require(series_label=series_label)
-        data = self._extract(rows, x, y, series, min_count, order)
+        data = _complete_periods(self._extract(rows, x, y, series, min_count, order))
         for key in (a, b):
             if key not in data:
                 raise ChartError(f"delta: series {key!r} not found in column {series!r}")
@@ -331,6 +409,7 @@ class Charts:
             plotted.update(data)
         payload = self._payload("delta", name, rows, title, subtitle, x_label, y_label,
                                 alt, plotted, events=events, min_count=min_count,
+                                percent=percent,
                                 extra={"with_series": with_series,
                                        "series_label": series_label})
         if self._checked(name, payload):
@@ -365,14 +444,19 @@ class Charts:
         """
         self._require(title=title, subtitle=subtitle, x_label=x_label, y_label=y_label,
                       alt=alt)
+        self._require_sources(rows)
         groups = self._group(rows, color_by, order)
         points = OrderedDict()
         for key, members in groups.items():
-            pairs = [(_number(r.get(x)), _number(r.get(y))) for r in members]
+            for row in members:
+                if x not in row or y not in row:
+                    raise ChartError(f"Row is missing column {x!r} or {y!r}: {sorted(row)}")
+            pairs = [(_number(r[x]), _number(r[y])) for r in members]
             pairs = [p for p in pairs if p[0] is not None and p[1] is not None]
             points[key] = ([p[0] for p in pairs], [p[1] for p in pairs])
         payload = self._payload("scatter", name, rows, title, subtitle, x_label, y_label,
-                                alt, points, extra={"fit_line": fit_line})
+                                alt, points, percent=percent,
+                                extra={"fit_line": fit_line, "x_percent": x_percent})
         if self._checked(name, payload):
             return
         fig, ax = self._figure(size, title, subtitle)
@@ -401,12 +485,17 @@ class Charts:
             series=None, order=None, min_count=None, percent=False, x_is_time=None,
             size="wide"):
         """Groups compared side by side. Over time only for at most 3 periods, or for
-        periods that are not contiguous; otherwise use timeseries()."""
+        periods that are not contiguous; otherwise use timeseries().
+
+        Dates (YYYY-MM-DD) and months (YYYY-MM) are recognised as time. Numbered periods
+        such as "days since the email" are not: pass x_is_time=True for those, so the
+        contiguous-time rule applies to them too.
+        """
         self._require(title=title, subtitle=subtitle, y_label=y_label, alt=alt)
         data = self._extract(rows, x, y, series, min_count, order)
         categories = self._categories(data, x_is_time)
         payload = self._payload("bar", name, rows, title, subtitle, x_label, y_label, alt,
-                                data, min_count=min_count)
+                                data, min_count=min_count, percent=percent)
         if self._checked(name, payload):
             return
         fig, ax = self._figure(size, title, subtitle)
@@ -428,19 +517,32 @@ class Charts:
     def stacked_bar(self, name, rows, x, y, series, *, title, subtitle, y_label, alt,
                     x_label=None, order=None, percent=False, x_is_time=None,
                     size="wide"):
-        """A total broken into parts. Name the denominator in the subtitle."""
+        """A total broken into parts. Name the denominator in the subtitle.
+
+        Every part needs a value in every bar: a missing part would make the total look
+        smaller with no sign of it, so a gap is an error. Give a real 0 where it is zero.
+        There is no min_count here for the same reason; leave a small group out of the
+        chart, or use bar(), which can show a gap.
+        """
         self._require(title=title, subtitle=subtitle, y_label=y_label, alt=alt)
         data = self._extract(rows, x, y, series, None, order)
         categories = self._categories(data, x_is_time)
+        for key, (xs, ys) in data.items():
+            values = dict(zip(xs, ys))
+            gaps = [c for c in categories if values.get(c) is None]
+            if gaps:
+                raise ChartError(f"stacked_bar: part {key!r} has no value for {gaps}. A "
+                                 "stack cannot have a gap; give a real 0 where it is "
+                                 "zero, or use bar().")
         payload = self._payload("stacked_bar", name, rows, title, subtitle, x_label,
-                                y_label, alt, data)
+                                y_label, alt, data, percent=percent)
         if self._checked(name, payload):
             return
         fig, ax = self._figure(size, title, subtitle)
         bottoms = [0.0] * len(categories)
         for i, (key, (xs, ys)) in enumerate(data.items()):
             values = dict(zip(xs, ys))
-            heights = [values.get(c) or 0 for c in categories]
+            heights = [values[c] for c in categories]
             ax.bar(range(len(categories)), heights, bottom=bottoms, width=0.7,
                    color=STYLE["palette"][i], edgecolor="white", linewidth=1,
                    label=key, zorder=2)
@@ -463,7 +565,7 @@ class Charts:
             pairs.sort(key=lambda p: -math.inf if p[1] is None else p[1], reverse=True)
         plotted = OrderedDict([(None, ([p[0] for p in pairs], [p[1] for p in pairs]))])
         payload = self._payload("hbar", name, rows, title, subtitle, x_label, None, alt,
-                                plotted, min_count=min_count,
+                                plotted, min_count=min_count, percent=percent,
                                 extra={"highlight": list(highlight)})
         if self._checked(name, payload):
             return
@@ -522,10 +624,14 @@ class Charts:
                              "chart. Combine the smallest into 'Other' or split the chart.")
         return groups
 
-    def _extract(self, rows, x, y, series, min_count, order):
+    @staticmethod
+    def _require_sources(rows):
         if not getattr(rows, "sources", None):
             raise ChartError("Load rows with Charts.load (or Charts.derive) so the chart "
                              "traces to a saved results file")
+
+    def _extract(self, rows, x, y, series, min_count, order):
+        self._require_sources(rows)
         data = OrderedDict()
         for key, members in self._group(rows, series, order).items():
             xs, ys, seen = [], [], set()
@@ -537,7 +643,10 @@ class Charts:
                 seen.add(row[x])
                 value = _number(row[y])
                 if min_count:
-                    count = _number(row.get(min_count[0]))
+                    if min_count[0] not in row:
+                        raise ChartError(f"min_count column {min_count[0]!r} is not in the "
+                                         f"rows: {sorted(row)}")
+                    count = _number(row[min_count[0]])
                     if count is None or count < min_count[1]:
                         value = None
                 xs.append(row[x])
@@ -555,7 +664,14 @@ class Charts:
         time_axis = _is_time_axis(categories) if x_is_time is None else x_is_time
         if time_axis and len(categories) > 3:
             times = [_parse_time(v) for v in categories]
-            if None in times or _contiguous(times):
+            if None not in times:
+                contiguous = _contiguous(times)
+            elif all(isinstance(v, int) and not isinstance(v, bool) for v in categories):
+                steps = {b - a for a, b in zip(sorted(categories), sorted(categories)[1:])}
+                contiguous = len(steps) == 1
+            else:
+                contiguous = True  # time we cannot read: assume the worst
+            if contiguous:
                 raise ChartError(f"{len(categories)} contiguous time periods as bars. Plot "
                                  "time as time: use timeseries(). Bars over time are for at "
                                  "most 3 periods or periods that are not contiguous.")
@@ -564,7 +680,7 @@ class Charts:
         return categories
 
     def _payload(self, kind, name, rows, title, subtitle, x_label, y_label, alt, data,
-                 events=(), min_count=None, extra=None):
+                 events=(), min_count=None, percent=False, extra=None):
         payload = {
             "charts_version": CHARTS_VERSION,
             "chart": kind,
@@ -578,6 +694,9 @@ class Charts:
             "series": [{"name": k, "x": xs, "y": ys} for k, (xs, ys) in data.items()],
             "events": [list(e) for e in events],
             "min_count": list(min_count) if min_count else None,
+            # The value units (0.23 shown as 23%, or as 0.23): a change here is a change
+            # to what the reader sees, so it is checked like a number.
+            "percent": percent,
         }
         payload.update(extra or {})
         return _jsonable(payload)
@@ -600,12 +719,19 @@ class Charts:
             self.failures.append(f"{name}: missing {', '.join(missing)}")
             return True
         saved = json.loads(paths["data.json"].read_text(encoding="utf-8"))
-        ignore = {"charts_version"}
+        # Styling never fails the check: the version and the image hashes are compared
+        # separately below, not as data.
+        ignore = {"charts_version", "files"}
         for key in sorted(set(saved) | set(payload)):
             if key not in ignore and saved.get(key) != payload.get(key):
                 self.failures.append(f"{name}: '{key}' differs from the saved results "
                                      "(re-render, or check the results version mapped "
                                      "in evidence_index.md)")
+        recorded = saved.get("files") or {}
+        for ext in ("png", "svg"):
+            if recorded.get(ext) != _sha256(paths[ext]):
+                self.failures.append(f"{name}: {name}.{ext} is not the image this render "
+                                     "wrote (replaced or edited afterwards); re-render")
         problem = svg_problem(paths["svg"].read_text(encoding="utf-8"))
         if problem:
             self.failures.append(f"{name}: {problem}")
@@ -727,7 +853,9 @@ class Charts:
 
     @staticmethod
     def _value_axis(ax, percent):
-        low, high = ax.get_ylim()
+        # Size the axis from the bars themselves, not matplotlib's padded limits, so a
+        # stack that adds up to 100% ends at 100%, not at the next tick above it.
+        low, high = ax.dataLim.y0, ax.dataLim.y1
         locator = MaxNLocator(5)
         ticks = locator.tick_values(min(0, low), max(0, high))
         # End the axis on a tick so the tallest bar sits under a labelled value.
@@ -750,8 +878,9 @@ class Charts:
         if problem:
             raise ChartError(f"{name}: {problem}")
         paths["svg"].write_text(svg, encoding="utf-8")
-        paths["data.json"].write_text(json.dumps(payload, indent=2, ensure_ascii=False)
-                                      + "\n", encoding="utf-8")
+        saved = dict(payload, files={ext: _sha256(paths[ext]) for ext in ("png", "svg")})
+        paths["data.json"].write_text(json.dumps(saved, indent=2, ensure_ascii=False,
+                                                 allow_nan=False) + "\n", encoding="utf-8")
         self.done.append(name)
 
 
@@ -780,17 +909,43 @@ def _add_svg_text(svg, title, desc):
     return svg[:match.end()] + block + svg[match.end():]
 
 
+def _local(name):
+    """An XML tag or attribute name without its namespace, in lower case."""
+    return name.rsplit("}", 1)[-1].lower() if isinstance(name, str) else ""
+
+
+_EXTERNAL_URL = re.compile(r"""url\(\s*["']?(?!#)""", re.IGNORECASE)
+
+
 def svg_problem(svg):
-    """A description of active or external content in an SVG, or None if it is clean."""
-    if re.search(r"<script\b", svg, re.IGNORECASE):
-        return "SVG contains a <script> element"
-    if re.search(r"<foreignObject\b", svg, re.IGNORECASE):
-        return "SVG contains a <foreignObject> element"
-    if re.search(r"\bon[a-z]+\s*=", svg, re.IGNORECASE):
-        return "SVG contains an event handler attribute"
-    for ref in re.findall(r"""(?:xlink:)?href\s*=\s*["']([^"']*)["']""", svg):
-        if not ref.startswith("#"):
-            return f"SVG references external content: {ref[:60]}"
-    if not re.search(r"<title>", svg) or not re.search(r"<desc>", svg):
+    """A description of active or external content in an SVG, or None if it is clean.
+
+    Elements and attributes are inspected after parsing, so chart text such as a title
+    reading "onboarding=" is not mistaken for an event handler.
+    """
+    if re.search(r"<!ENTITY", svg, re.IGNORECASE):
+        return "SVG declares XML entities"
+    try:
+        root = ElementTree.fromstring(svg)
+    except ElementTree.ParseError as exc:
+        return f"SVG is not well-formed XML: {exc}"
+    for element in root.iter():
+        tag = _local(element.tag)
+        if tag == "script":
+            return "SVG contains a <script> element"
+        if tag == "foreignobject":
+            return "SVG contains a <foreignObject> element"
+        if tag == "style" and _EXTERNAL_URL.search(element.text or ""):
+            return "SVG style references external content"
+        for attribute, value in element.attrib.items():
+            name = _local(attribute)
+            if name.startswith("on"):
+                return "SVG contains an event handler attribute"
+            if name == "href" and not value.startswith("#"):
+                return f"SVG references external content: {value[:60]}"
+            if _EXTERNAL_URL.search(value):
+                return f"SVG references external content in {name}"
+    children = {_local(child.tag) for child in root}
+    if "title" not in children or "desc" not in children:
         return "SVG is missing its <title> or <desc>"
     return None

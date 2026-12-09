@@ -71,8 +71,9 @@ naming the population, period and what each bar or point counts (the total), lab
 - Keep percentages at a useful precision, with counts where sample size matters.
 - A chart meant to circulate on its own, such as on a slide, carries enough context for
   that use.
-- Use the shared palette in `charts.py` (colour-blind safe: `#0072B2` blue and `#B45309`
-  orange first, on white with dark text). Do not pick colours per chart.
+- Use the shared palette in `charts.py`: Okabe-Ito, the standard colour-blind-safe set
+  (`#0072B2` blue, `#E69F00` orange, `#009E73` green, `#56B4E9` sky, `#CC79A7` pink,
+  `#D55E00` vermillion), on white with dark text. Do not pick colours per chart.
 - Have a text description (`<title>` and `<desc>` in SVG) so it is accessible. `charts.py`
   writes them from `title` and `alt`. The description does not correct a misleading
   visible image.
@@ -109,20 +110,31 @@ pie chart; no bars for contiguous time.
 
    Rows you compute from loaded rows (a join, a filter, a ratio) go through
    `Charts.derive(new_rows, *parent_rows)` so the chart still traces to its files. Rows
-   that did not come from `load` or `derive` are refused.
+   that did not come from `load` or `derive` are refused. **`derive` records which files
+   the rows claim to come from; it cannot prove it.** Their hashes show the files are
+   unchanged, not that your join or ratio is right, and `derive([{"rate": 99}], rows)`
+   would be accepted. So keep the derivation in `render_visuals.py`, short and in plain
+   view, and name it in `methodology.md`: the `method-reviewer` checks that code, not the
+   chart, before the chart's figures are claimed as traced.
 3. Each chart writes `visuals/<name>.png` (published), `visuals/<name>.svg` and
-   `visuals/<name>.data.json`: the exact values plotted, the labels, and the SHA-256 of
-   every results file used.
+   `visuals/<name>.data.json`: the exact values plotted, the labels, the value units, the
+   SHA-256 of every results file used, and the SHA-256 of the PNG and SVG it wrote.
 4. `python3 render_visuals.py --check` writes nothing. It recomputes each chart's values
-   from the results files, compares them with `<name>.data.json`, checks the SVG has no
-   active or external content, and exits non-zero on any difference. A restyle never
-   fails the check; a changed number, label or source always does. Run it before every
-   handover.
+   from the results files, compares them with `<name>.data.json`, checks that the PNG and
+   SVG on disk are the ones that render wrote, checks the SVG has no active or external
+   content, and exits non-zero on any difference. A restyle never fails the check (it
+   re-renders all three files together); a changed number, label, unit or source, or an
+   image replaced or edited after rendering, always does. Run it before every handover.
 
 PNG goes into Confluence; it is safer there than SVG. The PNG is 1600 px wide, so no
 conversion step is needed. The `--check` mode may live in a script that renders the
-report as well (for example `render_report.py --check`). What matters is that one command
-proves the visuals match the saved results.
+report as well (for example `render_report.py --check`).
+
+**What the check proves, and what it does not.** It proves the PNG in `visuals/` is the
+image drawn from the saved values. It does not read the picture itself: a fault in how
+`charts.py` draws a value would pass. That is why you still look at every PNG before
+handover (see "Inspect before delivery"), and why only the PNG from `visuals/`, never a
+copy edited elsewhere, is uploaded to Confluence.
 
 If a chart needs something the module does not do, add it to the module in this plugin
 by pull request rather than drawing that chart by hand.
@@ -160,8 +172,10 @@ Verified on macOS with mermaid-cli 12.2.0. Notes from that test:
   `executablePath` at a different browser than the one you installed.
 - A left-to-right flow of six boxes renders as a thin banner. Prefer `flowchart TD` or
   fewer boxes so the text stays large enough to read in a report.
-- If the CLI will not run on your machine, ask whether a chart can carry the point
-  instead; a flowchart drawn by hand cannot be checked against results.
+- If the CLI will not run on your machine, stop and fix the setup before writing the
+  report: flowcharts need Node (`npx`) and Google Chrome, and `analysis-setup` checks both.
+  If they cannot be installed, ask whether a chart can carry the point instead. Do not draw
+  a flowchart by hand: it cannot be checked against results.
 
 Keep flowcharts to one idea. Use plain words in the boxes, not field names. Mermaid
 rules: no spaces in node IDs, quote labels containing brackets or punctuation. Put a

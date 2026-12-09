@@ -60,7 +60,8 @@ Run each and read the result. Do not install anything without asking.
 | GitHub command-line tool | `gh --version`, then `gh auth status` | opening pull requests | If not signed in, the person runs `gh auth login` in their own terminal (it asks questions, so it cannot run through chat) |
 | Python 3 | `python3 --version` | building charts | Ask the person to install Python 3 |
 | Chart library | `python3 -c "import matplotlib; print(matplotlib.__version__)"` (3.8 or later) | building charts with the shared chart module | Ask permission, then `python3 -m pip install --user -r requirements.txt` from the plugin folder |
-| Node | `npx --version` | flowcharts (optional) | Optional. Flowcharts can also be drawn without it |
+| Node | `npx --version` | flowcharts | Needed whenever a report needs a flowchart (there is no hand-drawn fallback). Ask the person to install Node, then re-run this step |
+| Google Chrome | macOS: `test -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`; elsewhere, check Chrome opens | flowcharts (the mermaid CLI draws through it) | Needed whenever a report needs a flowchart. Ask the person to install Chrome, or follow the `chrome-headless-shell` option in `report-writing/references/visuals.md` |
 
 ### 3. The analysis repository
 
