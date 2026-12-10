@@ -260,6 +260,10 @@ class ChartsTests(unittest.TestCase):
         self.assertEqual(len(xs), 15)
         with self.assertRaises(self.charts.ChartError):
             self.complete([("2026-01-05", 1), ("2026-01-19", 2)], x_step="fortnight")
+        with self.assertRaisesRegex(self.charts.ChartError, "1st of its month"):
+            self.complete([("2026-01-31", 1), ("2026-03-31", 2)], x_step="month")
+        xs, ys = self.complete([("2026-01-01", 1), ("2026-03-01", 2)], x_step="month")
+        self.assertEqual((xs, ys), (["2026-01-01", "2026-02-01", "2026-03-01"], [1, None, 2]))
 
     def test_huge_grids_are_refused_before_they_are_built(self):
         rows = [(0, 1), (1, 2), (100_000_000, 3)]

@@ -259,6 +259,9 @@ def _time_step(points, x_step):
     """The expected period for a time axis: "month", or a timedelta."""
     if x_step is not None:
         if x_step == "month":
+            if not all(t.day == 1 for t in points):
+                raise ChartError("x_step='month' needs every date on the 1st of its month "
+                                 "(the month start), such as 2026-01-01 or 2026-01")
             return "month"
         if x_step in _STEPS:
             return _STEPS[x_step]
