@@ -55,6 +55,13 @@ Record the full SHA-256 of the report, of each chart image and of `methodology.m
    no values printed on bars or points (exact figures belong in a table or caption);
    known events marked on charts over time; small-count points left blank with the
    threshold stated. More than three visuals needs a reason in the visual brief.
+   Then the chart-type rules (`visuals.md`, "Chart-type rules"): no pie chart; a measure
+   over contiguous time drawn as a line, with bars over time only for periods that are not
+   contiguous or at most three points; the chart's form shows the relationship its title
+   claims (two measures that move together as a scatter of one against the other, a gap
+   between groups as the difference). Check each chart has a `.data.json` beside it from
+   the shared chart module, and run `python3 render_visuals.py --check` in the analysis
+   folder (it writes nothing).
 4. **Reader-facing content.** Scan the body for: ticket IDs, PR IDs, query IDs, agent
    names, named colleagues, owners or leads (even as proposals), long technical paths,
    personal identifiers, anonymous record-level entries, sensitive free text, unresolved
@@ -113,11 +120,14 @@ reason to reopen it.
   chart title stronger than what was measured; a missing record presented as a confirmed
   failure; a roadmap status or commitment the roadmap does not support; cut evidence that
   would change the recommendation; the executive read fails, including a summary that
-  omits or buries the finding that most changes the decision.
+  omits or buries the finding that most changes the decision; a pie chart; bars for a
+  measure over more than three contiguous periods; `render_visuals.py --check` failing.
 - **Medium:** required correction. Over the target but under the maximum; a lead chosen
   by size over decision relevance; definitions, caveats or footnotes inside a chart; a
   chart missing a title, subtitle, axis title with units or legend; gridlines or values
-  printed on a chart; a limitation that does not say what it
+  printed on a chart; a chart whose form does not show the relationship its title claims;
+  a chart built by hand rather than with the shared chart module; a limitation that does
+  not say what it
   prevents; an open question that would not change the decision; a caution-only finding
   among the headlines; undefined jargon; a limitation placed away from its claim.
 - **Low:** optional. Wording, ordering or formatting improvements.

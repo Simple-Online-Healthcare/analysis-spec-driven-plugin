@@ -59,8 +59,9 @@ Run each and read the result. Do not install anything without asking.
 | Git | `git --version` | saving work | Ask the person to install Git, then re-run this step |
 | GitHub command-line tool | `gh --version`, then `gh auth status` | opening pull requests | If not signed in, the person runs `gh auth login` in their own terminal (it asks questions, so it cannot run through chat) |
 | Python 3 | `python3 --version` | building charts | Ask the person to install Python 3 |
-| Chart converter | `rsvg-convert --version`, or Google Chrome installed | turning charts into images | Either works. On a Mac: offer `brew install librsvg` and ask permission, or use headless Chrome (see `report-writing/references/visuals.md`) |
-| Node | `npx --version` | flowcharts (optional) | Optional. Flowcharts can also be drawn without it |
+| Chart library | `python3 -c "import matplotlib; print(matplotlib.__version__)"` (3.8 or later) | building charts with the shared chart module | Ask permission, then `python3 -m pip install --user -r requirements.txt` from the plugin folder |
+| Node | `node --version` (22.13 or later: the mermaid CLI needs it), then `npx --version` | flowcharts | Needed whenever a report needs a flowchart (there is no hand-drawn fallback). Ask the person to install or update Node, then re-run this step |
+| Google Chrome, or Puppeteer's `chrome-headless-shell` | macOS: `test -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`; elsewhere, check Chrome opens. If Chrome is absent, `npx -y puppeteer browsers list` passes when it lists `chrome-headless-shell` | flowcharts (the mermaid CLI draws through it) | Needed whenever a report needs a flowchart. Either browser passes. Ask the person to install Chrome, or follow the `chrome-headless-shell` option in `report-writing/references/visuals.md` |
 
 ### 3. The analysis repository
 

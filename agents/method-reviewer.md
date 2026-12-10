@@ -11,7 +11,8 @@ of the person who ran it. You have not seen their reasoning. That is the point.
 ## Inputs
 
 - The analysis folder: `methodology.md` (the agreed design), `study_base.sql`,
-  `<topic>.sql`, `<topic>_results.json`, `evidence_index.md`.
+  `<topic>.sql`, `<topic>_results.json`, `evidence_index.md`, and `render_visuals.py` (the
+  chart script, including any rows it derives with `Charts.derive`).
 - `skills/analysis-workflow/references/method-rules.md` and the domain context file named
   in the Profile (the definitions of record).
 - The `AGENTS.md` rules (§1 to §9 apply to you).
@@ -41,14 +42,20 @@ evidence and decide whether it holds.
    impact, lift or revenue.
 8. **Visual brief.** Each planned visual can answer the question it was chosen for, and the
    saved results contain the data it needs.
-9. **Spot-check numbers.** Recompute a sample of rates and differences from saved counts
+9. **Chart derivations.** Read `render_visuals.py`. Every `Charts.derive` call computes its
+   rows from the loaded rows named as its parents, with no typed-in numbers, and its join,
+   filter or ratio does what `methodology.md` says (the same checks as for SQL in step 2:
+   join keys, fan-out, denominators). `--check` only proves the chart matches this code, so
+   a wrong derivation passes it: this step is the only check on it. A derivation that types
+   in values, or that `methodology.md` does not name, is High.
+10. **Spot-check numbers.** Recompute a sample of rates and differences from saved counts
    and denominators. Report any difference.
-10. **Movement over time.** Any claim that a measure rose or fell has the mix check (channel,
+11. **Movement over time.** Any claim that a measure rose or fell has the mix check (channel,
    new against repeat, subscription against one-time purchase, drug or category, as they
    apply) and the seasonality check (whole weeks, same point in the month, known events) in
    `methodology.md` (method rules §10). A coverage check that depends on the outcome is
    flagged.
-11. **Experiments.** Each experiment result came through `$cro-experiment-analysis` and has
+12. **Experiments.** Each experiment result came through `$cro-experiment-analysis` and has
    its route and health recorded. On the standard route, the confidence, tail and primary
    metric match the configuration ingested from Statsig. On a custom route, each departure is
    named and was agreed in Design, groups are like for like within each phase, a sample ratio

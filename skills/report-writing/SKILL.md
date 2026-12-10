@@ -108,8 +108,17 @@ A table can help, but it is not a visual for the minimum. Use a chart where numb
 compare or change, and a flowchart where the report explains a journey or process. The
 image holds a title, subtitle, axis titles with units and a legend, with no gridlines and no
 values printed on it; exact values, definitions and caveats go in a table or the sentence
-beside it. Inspect the rendered image before delivery. Full
-guidance: `references/visuals.md`.
+beside it. Three chart-type rules:
+
+- Never a pie chart.
+- Time is plotted as a line on a time axis. Bars over time only for periods that are not
+  contiguous, or at most three points (before, during, after).
+- Plot the point the story makes: two measures that move together as a scatter of one
+  against the other; a gap between groups as the difference over time.
+
+Build every chart with the shared module, `scripts/charts.py`, copied into the analysis
+folder. Inspect the rendered image before delivery. Full guidance:
+`references/visuals.md`.
 
 ## Finish with what this report supports
 
@@ -151,7 +160,9 @@ Delegate the mechanical checks to `report-checker` and the language checks to
 - `references/plain-writing.md`: the plain-words list, counts before percentages, how to
   write the Implication, punctuation and tone.
 - `references/report-template.md`: the report structure.
-- `references/visuals.md`: charts, flowcharts, rendering and inspection.
+- `references/visuals.md`: chart-type rules, the chart module, flowcharts, rendering and
+  inspection.
+- `scripts/charts.py`: the shared chart module every report's charts are built with.
 - `scripts/count_words.py`: the one word count every checker uses.
 - `references/confluence-publish.md`: publishing, images, and the fallback.
 - `references/atlassian-token-setup.md`: creating and storing the personal Atlassian API

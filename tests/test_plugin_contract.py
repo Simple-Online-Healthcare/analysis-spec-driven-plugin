@@ -210,7 +210,7 @@ class PluginContractTests(unittest.TestCase):
         setup = text("skills/analysis-setup/SKILL.md")
         self.assertTrue(setup.startswith("---\nname: analysis-setup\n"))
         for needle in ("Never ask for a password, a token", "never commit, push or merge",
-                       "ATLASSIAN_API_TOKEN", "gh auth status", "rsvg-convert",
+                       "ATLASSIAN_API_TOKEN", "gh auth status", "matplotlib",
                        "writing-checker", "Do not write a setup report to a file"):
             self.assertIn(needle, setup)
         self.assertIn("analysis-setup", text("skills/analysis-workflow/SKILL.md"))
@@ -226,11 +226,29 @@ class PluginContractTests(unittest.TestCase):
             self.assertIn(instruction, handover)
 
 
+    def test_method_reviewer_reviews_chart_derivations(self):
+        reviewer = text("agents/method-reviewer.md")
+        inputs = reviewer.split("## Inputs", 1)[1].split("## Process", 1)[0]
+        self.assertIn("render_visuals.py", inputs)
+        self.assertIn("**Chart derivations.**", reviewer)
+        self.assertIn("Charts.derive", reviewer)
+        steps = re.findall(r"^(\d+)\. \*\*", reviewer.split("## Process", 1)[1], re.MULTILINE)
+        self.assertEqual(steps, [str(i) for i in range(1, len(steps) + 1)])
+        self.assertIn("chart derivations in `render_visuals.py`",
+                      " ".join(text("skills/analysis-workflow/SKILL.md").split()))
+
     def test_session_learnings_are_rules(self):
         visuals = text("skills/report-writing/references/visuals.md")
         for rule in ("axis title on every axis", "no gridlines", "Do not print values",
                      "mark known events", "headless Chrome"):
             self.assertIn(rule.lower(), visuals.lower())
+        for rule in ("Never a pie chart", "Plot time as time",
+                     "Plot the point the story makes", "charts.py", "--check"):
+            self.assertIn(rule, visuals)
+        self.assertTrue((ROOT / "skills/report-writing/scripts/charts.py").is_file())
+        self.assertIn("matplotlib", text("requirements.txt"))
+        self.assertIn("a pie chart", text("agents/report-checker.md"))
+        self.assertIn("charts.py", text("skills/analysis-workflow/references/evidence-pack.md"))
         method = text("skills/analysis-workflow/references/method-rules.md")
         self.assertIn("## 10. Before saying a measure moved: mix and seasonality", method)
         self.assertIn("## 11. Experiments", method)

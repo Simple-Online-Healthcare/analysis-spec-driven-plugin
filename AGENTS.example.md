@@ -40,7 +40,7 @@
 | Length | Target 1,500 words for the main report. Hard maximum 2,000 words. Counted only with the `report-writing` skill's `scripts/count_words.py`; that script defines what counts. This row is the only place the limit is set. |
 | Reading time | Up to about 10 minutes of reading plus about 2 for the visuals. 12 minutes at most. |
 | Minimum visuals | 1 per report (a chart or a flowchart; a table alone does not count) |
-| Chart tooling | Python standard library builds SVG; `rsvg-convert` converts to PNG, or headless Chrome at 2x where `rsvg-convert` is not installed. Flowcharts: mermaid via `npx`, or the same SVG approach. |
+| Chart tooling | The plugin's shared chart module, `report-writing/scripts/charts.py` (matplotlib, see `requirements.txt`), copied into each analysis folder. It writes the published PNG directly. Flowcharts: mermaid via `npx`. |
 | Roadmap location | Optional. Where the team's roadmap lives, for example a Confluence page. Leave out if analyses are often not roadmap work; reports then show no roadmap column. |
 | Small-count handling | Decided per analysis in the Design phase and recorded in `methodology.md`. |
 | Sensitive data rule | No personal identifiers, emails, free text or record-level health detail in reports, results files or skill resources. Saved results are aggregates only. |
@@ -135,6 +135,9 @@ explicitly accepted by the user.
   understand it.
 - At least the Profile's minimum number of **visuals**, and never fewer than one. Each is
   rendered and inspected.
+- Charts are built with the Profile's **chart tooling** and follow the chart-type rules in
+  `report-writing/references/visuals.md`: never a pie chart; time plotted as time; the
+  chart shows the relationship the claim makes.
 - Within the Profile's **length**, counted with the shared word counter.
 - No ticket IDs, named colleagues, query IDs or personal identifiers in the body.
 - Passes the **executive read**: a reader given only the report and its charts can say
