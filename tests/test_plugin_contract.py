@@ -226,6 +226,17 @@ class PluginContractTests(unittest.TestCase):
             self.assertIn(instruction, handover)
 
 
+    def test_method_reviewer_reviews_chart_derivations(self):
+        reviewer = text("agents/method-reviewer.md")
+        inputs = reviewer.split("## Inputs", 1)[1].split("## Process", 1)[0]
+        self.assertIn("render_visuals.py", inputs)
+        self.assertIn("**Chart derivations.**", reviewer)
+        self.assertIn("Charts.derive", reviewer)
+        steps = re.findall(r"^(\d+)\. \*\*", reviewer.split("## Process", 1)[1], re.MULTILINE)
+        self.assertEqual(steps, [str(i) for i in range(1, len(steps) + 1)])
+        self.assertIn("chart derivations in `render_visuals.py`",
+                      " ".join(text("skills/analysis-workflow/SKILL.md").split()))
+
     def test_session_learnings_are_rules(self):
         visuals = text("skills/report-writing/references/visuals.md")
         for rule in ("axis title on every axis", "no gridlines", "Do not print values",

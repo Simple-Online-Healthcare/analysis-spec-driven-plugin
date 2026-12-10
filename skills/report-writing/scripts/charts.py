@@ -251,34 +251,62 @@ def _sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def _complete_periods(data):
-    """Add every period missing between the first and last as None, so it is drawn as a
-    gap rather than a line straight across it.
+MAX_GRID = 10000
+_STEPS = {"day": timedelta(days=1), "week": timedelta(days=7)}
 
-    The step is one month for month-start dates, otherwise the smallest gap between the
-    points: a day, a week, or 1 for whole-number periods such as "days since". When there
-    is no regular grid (points not a whole number of steps apart, or fractional numbers)
-    the data is returned unchanged, and so it is when filling would not keep every
-    measured point.
+
+def _time_step(points, x_step):
+    """The expected period for a time axis: "month", or a timedelta."""
+    if x_step is not None:
+        if x_step == "month":
+            return "month"
+        if x_step in _STEPS:
+            return _STEPS[x_step]
+        raise ChartError(f"x_step for dates is 'day', 'week' or 'month', not {x_step!r}")
+    if all(t.day == 1 for t in points) and len({t.time() for t in points}) == 1:
+        return "month"
+    if all(t.time() == points[0].time() for t in points):
+        days = [(b - a).days for a, b in zip(points, points[1:])]
+        if all(d % 7 == 0 for d in days):
+            return _STEPS["week"]  # every gap is whole weeks: weekly data
+        return _STEPS["day"]
+    return None  # times of day vary: no expected period; pass x_step to fill
+
+
+def _complete_periods(data, x_step=None):
+    """Add every expected period missing between the first and last as None, so it is
+    drawn as a gap rather than a line straight across it.
+
+    The expected period comes from the data's unit, never from the gaps that happen to be
+    there: month-start dates step by month, dates whose gaps are all whole weeks by week,
+    other dates by day, and whole numbers (such as "days since") by 1. So rows for days 0,
+    2 and 4 show days 1 and 3 as gaps. Pass x_step ("day", "week", "month", or a number) to
+    set it yourself, for example x_step=7 for numbered weeks. Two rows for the same period
+    (say "2026-01" and "2026-01-01") are an error, since one would be lost. Data with no
+    expected period (fractional numbers, varying times of day), points off the grid, or a
+    grid of more than MAX_GRID periods is returned unchanged.
     """
     xs = [v for xs_, _ in data.values() for v in xs_ if v is not None]
+    if not xs:
+        return data
     if _is_time_axis(xs):
         key = _parse_time
         points = sorted({key(v) for v in xs})
-        if len(points) < 2:
+        step = _time_step(points, x_step)
+        if step is None or len(points) < 2:
             return data
-        if all(t.day == 1 and t.time() == datetime.min.time() for t in points):
+        if step == "month":
             first = points[0].year * 12 + points[0].month - 1
             last = points[-1].year * 12 + points[-1].month - 1
+            if last - first + 1 > MAX_GRID:
+                return data
             grid = [points[0].replace(year=m // 12, month=m % 12 + 1)
                     for m in range(first, last + 1)]
         else:
-            gaps = [(b - a).total_seconds() for a, b in zip(points, points[1:])]
-            step = min(gaps)
-            if step <= 0 or any(g % step for g in gaps):
+            span = points[-1] - points[0]
+            if span % step or span // step + 1 > MAX_GRID:
                 return data
-            count = int((points[-1] - points[0]).total_seconds() // step) + 1
-            grid = [points[0] + timedelta(seconds=step * i) for i in range(count)]
+            grid = [points[0] + step * i for i in range(span // step + 1)]
         sample = xs[0]
 
         def label(t):
@@ -287,14 +315,13 @@ def _complete_periods(data):
             if isinstance(sample, str) and len(sample) == 10:
                 return t.strftime("%Y-%m-%d")
             return t.isoformat()
-    elif xs and all(isinstance(v, int) and not isinstance(v, bool) for v in xs):
+    elif all(isinstance(v, int) and not isinstance(v, bool) for v in xs):
         key = int
         points = sorted(set(xs))
-        if len(points) < 2:
-            return data
-        gaps = [b - a for a, b in zip(points, points[1:])]
-        step = min(gaps)
-        if any(g % step for g in gaps):
+        step = 1 if x_step is None else x_step
+        if not isinstance(step, int) or isinstance(step, bool) or step < 1:
+            raise ChartError(f"x_step for numbered periods is a whole number, not {step!r}")
+        if len(points) < 2 or (points[-1] - points[0]) // step + 1 > MAX_GRID:
             return data
         grid = list(range(points[0], points[-1] + 1, step))
 
@@ -302,12 +329,17 @@ def _complete_periods(data):
             return t
     else:
         return data
-    if len(grid) > 10000:
-        return data
+    on_grid = set(grid)
     completed = OrderedDict()
     for name, (series_x, series_y) in data.items():
-        present = {key(x): (x, y) for x, y in zip(series_x, series_y)}
-        if not set(present) <= set(grid):
+        present = {}
+        for x, y in zip(series_x, series_y):
+            k = key(x)
+            if k in present:
+                raise ChartError(f"Series {name!r} has two rows for the same period: "
+                                 f"{present[k][0]!r} and {x!r}")
+            present[k] = (x, y)
+        if not set(present) <= on_grid:
             return data  # never drop a measured point to make a grid
         pairs = [present.get(g, (label(g), None)) for g in grid]
         completed[name] = ([p[0] for p in pairs], [p[1] for p in pairs])
@@ -362,11 +394,17 @@ class Charts:
 
     def timeseries(self, name, rows, x, y, *, title, subtitle, x_label, y_label, alt,
                    series=None, order=None, events=(), min_count=None, percent=False,
-                   size="wide"):
-        """A measure over contiguous time. Gaps stay gaps; small counts are left out."""
+                   x_step=None, size="wide"):
+        """A measure over contiguous time. Gaps stay gaps; small counts are left out.
+
+        Every expected period between the first and last is drawn, with periods that have
+        no row left as gaps. x_step sets the period when it is not the data's natural
+        unit: "day", "week" or "month" for dates, a whole number for numbered periods.
+        """
         self._require(title=title, subtitle=subtitle, x_label=x_label, y_label=y_label,
                       alt=alt)
-        data = _complete_periods(self._extract(rows, x, y, series, min_count, order))
+        data = _complete_periods(self._extract(rows, x, y, series, min_count, order),
+                                 x_step)
         payload = self._payload("timeseries", name, rows, title, subtitle, x_label,
                                 y_label, alt, data, events=events, min_count=min_count,
                                 percent=percent)
@@ -383,17 +421,18 @@ class Charts:
 
     def delta(self, name, rows, x, y, series, a, b, *, title, subtitle, x_label, y_label,
               alt, with_series=False, series_label=None, order=None, events=(),
-              min_count=None, percent=False, size=None):
+              min_count=None, percent=False, x_step=None, size=None):
         """The difference a minus b over time, with a zero line.
 
         with_series=True adds a top panel with the two series themselves; series_label
-        is then the top panel's axis title.
+        is then the top panel's axis title. x_step works as in timeseries().
         """
         self._require(title=title, subtitle=subtitle, x_label=x_label, y_label=y_label,
                       alt=alt)
         if with_series:
             self._require(series_label=series_label)
-        data = _complete_periods(self._extract(rows, x, y, series, min_count, order))
+        data = _complete_periods(self._extract(rows, x, y, series, min_count, order),
+                                 x_step)
         for key in (a, b):
             if key not in data:
                 raise ChartError(f"delta: series {key!r} not found in column {series!r}")

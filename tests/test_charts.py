@@ -235,14 +235,48 @@ class ChartsTests(unittest.TestCase):
         self.assertEqual(data["series"][0]["x"], ["2026-01", "2026-02", "2026-03", "2026-04"])
         self.assertEqual(data["series"][0]["y"], [0.1, 0.1, None, 0.1])
 
-    def test_irregular_points_are_not_filled(self):
-        rows = [{"week": w, "rate": 0.2} for w in ("2026-01-05", "2026-01-15", "2026-01-26")]
-        self.write("odd_results.json", rows)
-        c = self.make()
-        c.timeseries("odd", c.load("odd_results.json"), x="week", y="rate",
-                     x_label="Week starting", **LABELS)
-        data = json.loads((self.dir / "visuals/odd.data.json").read_text())
-        self.assertEqual(data["series"][0]["x"], ["2026-01-05", "2026-01-15", "2026-01-26"])
+    def complete(self, rows, x_step=None):
+        """The x and y of the one series after period completion."""
+        data = self.charts.OrderedDict([(None, ([r[0] for r in rows], [r[1] for r in rows]))])
+        return self.charts._complete_periods(data, x_step)[None]
+
+    def test_dates_not_whole_weeks_apart_are_filled_by_day(self):
+        xs, ys = self.complete([("2026-01-05", 1), ("2026-01-08", 2), ("2026-01-09", 3)])
+        self.assertEqual(xs, ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08",
+                              "2026-01-09"])
+        self.assertEqual(ys, [1, None, None, 2, 3])
+
+    def test_numbered_periods_use_the_expected_step_not_the_smallest_gap(self):
+        xs, ys = self.complete([(0, 1), (2, 2), (4, 3)])
+        self.assertEqual(xs, [0, 1, 2, 3, 4])
+        self.assertEqual(ys, [1, None, 2, None, 3])
+        xs, _ = self.complete([(0, 1), (14, 2), (21, 3)], x_step=7)
+        self.assertEqual(xs, [0, 7, 14, 21])
+        with self.assertRaises(self.charts.ChartError):
+            self.complete([(0, 1), (2, 2)], x_step=0)
+
+    def test_x_step_overrides_dates(self):
+        xs, ys = self.complete([("2026-01-05", 1), ("2026-01-19", 2)], x_step="day")
+        self.assertEqual(len(xs), 15)
+        with self.assertRaises(self.charts.ChartError):
+            self.complete([("2026-01-05", 1), ("2026-01-19", 2)], x_step="fortnight")
+
+    def test_huge_grids_are_refused_before_they_are_built(self):
+        rows = [(0, 1), (1, 2), (100_000_000, 3)]
+        self.assertEqual(self.complete(rows), ([0, 1, 100_000_000], [1, 2, 3]))
+        dates = [("1900-01-01", 1), ("2026-01-01", 2), ("2026-01-02", 3)]
+        self.assertEqual(self.complete(dates)[0], [d for d, _ in dates])
+
+    def test_two_rows_for_the_same_period_are_an_error(self):
+        with self.assertRaisesRegex(self.charts.ChartError, "same period"):
+            self.complete([("2026-01", 1), ("2026-01-01", 9), ("2026-02", 2)])
+
+    def test_points_with_no_expected_period_are_not_filled(self):
+        rows = [("2026-01-05T09:00:00", 1), ("2026-01-05T17:30:00", 2),
+                ("2026-01-07T09:00:00", 3)]
+        self.assertEqual(self.complete(rows)[0], [r[0] for r in rows])
+        fractions = [(0.5, 1), (1.5, 2), (3.5, 3)]
+        self.assertEqual(self.complete(fractions)[0], [0.5, 1.5, 3.5])
 
     def test_check_fails_when_the_image_is_replaced(self):
         self.build_timeseries(self.make())

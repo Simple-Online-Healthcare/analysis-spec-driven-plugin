@@ -229,7 +229,8 @@ Implication so it makes sense to someone who missed the point of the finding.
 
 Delegate in parallel to:
 
-- `method-reviewer`: the design and SQL against the method rules.
+- `method-reviewer`: the design, the SQL and the chart derivations in `render_visuals.py`
+  against the method rules.
 - `report-checker`: executive read, word count, visuals, traceability, claim meaning,
   decision use and reader-facing content.
 - `writing-checker`: grammar, flow, tone, ease of understanding and the writing rules in

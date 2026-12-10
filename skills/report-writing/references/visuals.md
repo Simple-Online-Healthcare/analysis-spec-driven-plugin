@@ -67,7 +67,10 @@ naming the population, period and what each bar or point counts (the total), lab
   Without them a reader reads every dip as a product problem.
 - **Leave out points built on small counts** instead of plotting a noisy rate, and state the
   threshold in the caption ("days with fewer than 100 journeys are left blank"). Use `null`
-  for a gap, never zero or a joined-up line.
+  for a gap, never zero or a joined-up line. `timeseries()` and `delta()` also draw a gap for
+  any period with no row: month-start dates step by month, dates whose gaps are all whole
+  weeks by week, other dates by day, and whole numbers by 1. Pass `x_step` (`"day"`,
+  `"week"`, `"month"` or a whole number) when the period is something else.
 - Keep percentages at a useful precision, with counts where sample size matters.
 - A chart meant to circulate on its own, such as on a slide, carries enough context for
   that use.
