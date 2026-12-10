@@ -7,6 +7,23 @@ Each person uses **their own** token. Never share one, never commit one, never p
 into a chat. The token acts as you: anything it can do, you can do, and anything it does is
 recorded as you.
 
+## Why a separate token, when the MCP already writes to Confluence
+
+This is the question people get stuck on, so answer it before they ask.
+
+- **The MCP sends JSON only.** That is enough to create and edit pages, which is why it can
+  write the report text. A chart only shows on a page once its PNG is **attached** to the
+  page, and attaching a file needs a file upload (`multipart/form-data`). Sent through the
+  MCP, Confluence refuses it: `415 Unsupported Media Type: Content type 'application/json'
+  not supported`.
+- **It is not a permissions problem.** A 415 is about the request format, not access (that
+  would be 401 or 403). Adding scopes to the MCP's token does not help.
+- **The agent cannot borrow the MCP's credential.** The MCP keeps it inside its own process
+  and never shows it to the agent, so the agent cannot hand it to `curl`.
+- **So the upload step calls the REST API directly with `curl`**, signed in as you, and reads
+  the token from a Cortex secret. You can reuse the token you gave the MCP or create a new
+  one; the secret is a separate copy either way.
+
 ## What you need first
 
 - Access to the Confluence site and the space you will publish to (the Profile names them).
@@ -77,6 +94,15 @@ cortex secret run --map ATLASSIAN_API_TOKEN=ATLASSIAN_API_TOKEN -- sh -c '
 How the token is passed matters. The command above hands the credentials to `curl` on
 standard input (`-K -`), so the token never appears in the command's arguments, where a
 process list could show it.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---------|---------------|
+| The agent says it cannot attach charts, or an upload returns `415 Unsupported Media Type` | The upload went through the MCP, which sends JSON only. Store the secret (step 2) so the agent can upload with `curl`. More scopes on the MCP token will not fix it |
+| "Why do you need a token? You can already write to Confluence" | See [Why a separate token](#why-a-separate-token-when-the-mcp-already-writes-to-confluence) |
+| `cortex secret store ... --prompt` ends, but `cortex secret list` does not show the name | It ran through the chat's `!` shortcut or a script, which cannot read your paste. Run it in a real terminal |
+| The secret is listed but the check returns `HTTP 401` | Wrong email, an expired token, or an empty value from a failed store. Store it again under the same name |
 
 ## 4. Use it
 

@@ -126,10 +126,15 @@ Ask: "Will you publish reports to Confluence?" If no, mark as "not needed" and s
 - The Atlassian connection works: call the Atlassian tool that lists accessible sites.
 - The token for image upload (route A in `skills/report-writing/references/confluence-publish.md`):
   run `cortex secret list`. It shows names only. Look for `ATLASSIAN_API_TOKEN`.
-  - Found: pass.
-  - Not found: tell the person that images can still be added by hand (route B), and
-    offer to walk them through `skills/report-writing/references/atlassian-token-setup.md`.
-    They must run the store command in their own terminal. You never see the token.
+  - Found: run the read-only check in `atlassian-token-setup.md` step 3. `HTTP 200` passes;
+    otherwise use that file's result table and troubleshooting.
+  - Not found: say plainly why it is needed even though the Atlassian connection already
+    writes pages: the connection sends JSON only and cannot attach the chart images
+    (`atlassian-token-setup.md`, "Why a separate token"). Then tell the person that images
+    can still be added by hand (route B), and offer to walk them through
+    `skills/report-writing/references/atlassian-token-setup.md`.
+    They must run the store command in a real terminal, not the chat's `!` shortcut, which
+    cannot read the paste. You never see the token.
 
 ### 7. Ticketing
 
