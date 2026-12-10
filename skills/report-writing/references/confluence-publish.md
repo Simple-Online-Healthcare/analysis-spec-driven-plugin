@@ -30,7 +30,7 @@ and its visuals live in the analysis folder first.
 | Capability | Status |
 |------------|--------|
 | Create and update pages and comments | Supported |
-| Upload an attachment | **Not supported.** There is no upload tool. |
+| Upload an attachment | **Not supported.** There is no upload tool, and the MCP sends JSON only: posting to the attachment endpoint through it returns `415 Unsupported Media Type`. This is the request format, not permissions, so more scopes do not help. Use route A. When the user asks why a separate token is needed, explain this (`atlassian-token-setup.md`, "Why a separate token"). |
 | Show an image on a page | Only if the file is already attached. The media node needs the file's media ID and collection, which must come from the upload response. Never invent them. |
 | External image by URL | Supported, but the URL must open for every reader. A private repository URL will not. Do not use public URLs for company data. |
 | Mermaid | Not rendered natively. Do not paste mermaid code expecting a diagram. |
