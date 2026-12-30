@@ -138,7 +138,7 @@ Keep the claim inside what the evidence shows (`AGENTS.md` §7). Say "this sugge
   accounts are created part-way through the journey. Say what is recorded ("every user has a
   patient record, created during the assessment").
 - **Results tables show one number per cell.** Rates in the cells, counts in the caption or
-  a total row. A cell like "2,555 / 5,592 (45.7%)" is too busy to read in a table.
+  a total row. A cell like "1,240 / 3,100 (40.0%)" is too busy to read in a table.
 - **Experiment results use one fixed table shape:** the rate per group, the relative
   difference, then a row for the p-value to three decimal places marked "(statistically
   significant)" or "(not statistically significant)" at the stated level, and a row for the
@@ -147,7 +147,7 @@ Keep the claim inside what the evidence shows (`AGENTS.md` §7). Say "this sugge
   the bar (0.0996 against a 0.10 bar, not 0.100); the label always follows the unrounded
   value.
 - **State the consequence as the condition to break even.** "Lifetime value per new customer
-  must rise by at least 16% to stand still" is checkable. Multiples that cancel out of the
+  must rise by at least 12% to stand still" is checkable. Multiples that cancel out of the
   calculation (2x, 3x return on spend) add nothing.
 
 ## 8. Before you hand text over
