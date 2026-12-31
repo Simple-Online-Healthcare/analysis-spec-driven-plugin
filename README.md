@@ -101,7 +101,8 @@ as contributions rather than forks.
    Objective or Needs-human, and a **visual brief** saying what pictures the report needs.
 3. **Run**: SQL, aggregate results and query IDs saved as the evidence pack; visuals
    generated from the results.
-4. **Verify**: `replay-verifier` checks every results version and reports replay,
+4. **Verify**: `replay-verifier` checks every results file in the pack (earlier versions are recorded
+   in `final_verification.md`) and reports replay,
    provenance and cutoff outcomes. Failed, partial and unrun checks block handover;
    unrecoverable sources require documented passing fallback checks.
 5. **Write**: the report, from verified results only.

@@ -403,3 +403,56 @@ recorded commitment is unchanged (`AGENTS.md` §7).
 - Earlier packs keep their own stdlib chart scripts. They are evidence and stay as they
   are; only new charts use the module.
 - Not yet used on a real report. Rendered and inspected on placeholder data only.
+
+---
+
+## Evidence packs hold the current, cited evidence only (December 2026)
+
+### Observations
+
+1. **Every version stayed in the folder.** A pack that was re-run several times after
+   reviews kept each run's results beside the last, under suffixed names. Most of the
+   results files in the merged pack were earlier versions no report claim used, although
+   Git history already held each of them.
+2. **Chart images were committed.** Each chart's PNG and SVG were committed with its
+   `.data.json`, and made up a large share of the pack's size. They are rebuilt from the
+   data by the render script, so they added size, not evidence. The check compared image
+   hashes, which also vary with matplotlib and font versions.
+3. **Nothing said what not to keep.** The rules required every reported number to be
+   saved, but not the reverse, so a topic that the final report no longer cited stayed in
+   the pack and in the verifier's gate scope.
+
+### Correct pattern
+
+- The pack holds what is needed to cite, explain and re-run the final report: the
+  current version of each cited statement and its results, the chart data and the
+  scripts that rebuild everything. Earlier versions live in Git history, with a row each
+  in the version history in `final_verification.md` (run ID, SQL revision, verdict,
+  reason replaced, commit).
+- A re-run replaces the results file in a new commit; the runner refuses to run while
+  the previous SQL or results are uncommitted.
+- A statement is kept only if a report claim, a visual or a verification check cites it.
+  Anything run and not kept gets one line under "Queries run but not kept" in
+  `methodology.md`.
+- Chart images are generated on demand and not committed. `--check` compares the chart
+  data only; review hashes cover the `.data.json` files.
+
+### Plugin actions taken
+
+| File | Change |
+|---|---|
+| `skills/analysis-workflow/references/evidence-pack.md` | Current version only, replaced in a new commit; cited only; version history in `final_verification.md`; "Queries run but not kept" in `methodology.md`; images not committed; how to bring an older pack to the rule |
+| `agents/replay-verifier.md` | Inventory and gate scope cover the files in the folder; earlier versions read from the version history and their commit; an uncited results file is a Low finding |
+| `agents/report-checker.md` | Hashes the chart `.data.json`, not images; an ambiguous results version means two files for one statement |
+| `skills/analysis-workflow/SKILL.md` | Run commits before running, replaces results in place, keeps only cited steps; handover stages no images or earlier versions; review hashes use `.data.json`; a rewritten report is edited in place |
+| `skills/report-writing/scripts/charts.py` | 1.1.0: `--check` needs only `.data.json`; image hashes are no longer written, and old ones are ignored; SVG safety still checked at render time and on any SVG present |
+| `skills/report-writing/references/visuals.md`, `confluence-publish.md` | Images are build outputs, rendered fresh before review or upload; only `.data.json` and flowchart sources are committed |
+| `AGENTS.example.md`, `README.md` | §1 says what the pack holds; §8 history with its commit; review hashes use `.data.json`; chart tooling row |
+| `tests/test_plugin_contract.py`, `tests/test_charts.py`, `tests/review-cases.md` | Tests for the new rules and for `--check` without images; cases for version history, uncited files and clean checkouts |
+
+### Open
+
+- Packs still bring their own query runner. A shared runner in the plugin would enforce
+  stable names, the commit-before-run guard and the cited-only rule in one place.
+- Older packs copied `charts.py` 1.0.0, whose `--check` still needs the images; they
+  keep their committed images until they are brought to the new rule.

@@ -20,22 +20,26 @@ Assume a complete pack and matching fingerprints/cutoff unless a case says other
 | Same expired-history case but saved rate disagrees with counts | CHECK FAILED, CHECKS FAILED; blocked |
 | Results file is missing; available SQL has no known failing check | NOT REPLAYABLE, INCOMPLETE; missing pack file blocks |
 | SQL file is missing; fallback rate disagrees with counts | CHECK FAILED takes precedence; blocked; fingerprint unavailable also recorded |
-| A changed SQL file is given a new hash without a new execution | Not a valid repair; restore original SQL or execute and save a new version |
+| A changed SQL file is given a new hash without a new execution | Not a valid repair; restore original SQL, or commit the new SQL, execute it and replace the results in a new commit |
 | SQL/base hash differs or is uncheckable before replay | Do not execute; CHECK FAILED for a difference, NOT RUN for unknown metadata; missing files follow missing-file precedence |
-| Current SQL differs but a retained revision and base match recorded hashes and cutoff | Replay the retained matching revision, not the current files |
+| Current SQL differs but the recorded `sql_revision` commit holds SQL and base that match the recorded hashes and cutoff | Replay the SQL read from that commit, not the current files |
 | Fallback changes NOT REPLAYABLE to CHECK FAILED | Preserve both passing and failing fallback evidence in the report |
-| Failed original is explicitly superseded; independently verified replacement supplies every affected claim, chart and downstream result | Current evidence can pass; preserve and report the original failure separately as resolved by the replacement |
-| Original is labelled superseded but replacement is unverified or an affected chart still uses the original | Original failure remains in gate scope and blocks |
-| Historical JSON lacks SQL revision; index maps it to a retained revision whose hash matches | Use the index mapping without rewriting original JSON |
-| Legacy results use a hyphenated date, such as `topic_results_2026-11-17.json` | Include them in inventory and verify against their recorded SQL revision |
+| A failed earlier version has a row in the version history in `final_verification.md` (run ID, verdict, commit); its independently verified replacement in the folder supplies every affected claim, chart and downstream result | Current evidence can pass; report the earlier failure separately as resolved by the replacement |
+| A failed earlier version is in the version history but its replacement is unverified, or an affected chart still uses the earlier file | The earlier failure remains in gate scope and blocks |
+| An earlier version was removed from the folder with no version-history row | Gap reported; history must be recorded before the gate passes |
+| Historical JSON lacks SQL revision; `final_verification.md` maps it to a commit whose hash matches | Use the mapping without rewriting the original JSON |
+| An older pack holds results with a hyphenated date, such as `topic_results_2026-11-17.json` | Include them in inventory and verify against their recorded SQL revision |
 | Report's period is in methodology, not result rows | Design date is traced, not High |
-| Report and chart cite a rerun, original results differ | Check the cited rerun and name it in output; no automatic substitution |
-| Two results files conflict and the report/index do not choose one | High traceability issue |
+| Older pack: report and chart cite a dated rerun, the original results differ | Check the cited rerun and name it in output; no automatic substitution |
+| Two results files for the same statement are in the folder and the report/index do not choose one | High traceability issue |
 | Profile minimum is zero and report has zero visuals | High |
 | Profile minimum is two and report has one visual | High |
 | Report contains anonymous record-level entries or sensitive free text | High; no PASS; give location and redacted excerpt without reproducing private content |
-| User requests replacement of a failed results file | Save a new version and supersession record; keep the original unchanged |
-| Two reruns start in the same second | Distinct UUID names; exclusive creation prevents overwriting |
+| User requests replacement of a failed results file | Commit first, then replace the file in a new commit and add a version-history row with the earlier commit and verdict; no copy kept in the folder |
+| A run is attempted while the previous results file has uncommitted changes | Runner refuses; commit first so the earlier version is preserved in Git |
+| A saved results file is cited by no claim, visual or check | Replay-verifier Low; remove it and add a line under "Queries run but not kept" |
+| An exploratory query informed the design but no claim cites it | Not saved; one line under "Queries run but not kept" in `methodology.md` |
+| Clean checkout has chart `.data.json` but no PNG or SVG | `render_visuals.py --check` passes; images are generated on demand |
 | Published page link exists only locally | Handover incomplete until authorized branch push and PR-description update |
 | Text contains an em dash | writing-checker High; report cannot pass |
 | Text says "23% cancelled" with no count and total | writing-checker High; suggested rewrite shows the count and total, then the percentage in brackets |
@@ -58,6 +62,7 @@ Assume a complete pack and matching fingerprints/cutoff unless a case says other
 | A chart image holds a five-line block of definitions | report-checker Medium: move them to the caption |
 | A table caption gives the total; cells show counts and percentages | Passes the count rule |
 | Review hashes in the evidence index differ from the current report | Gate not met (`AGENTS.md` §8); run the recheck that matches the edit |
+| Review hashes list a chart PNG instead of its `.data.json` | Not a valid record: images are not committed; hash the `.data.json` |
 | Re-review: an issue marked Fixed, text unchanged, checker now prefers other wording | Not reopened and not raised again |
 | Clear, accurate report within length, every claim traced | PASS; no High or Medium issues and no rewrites beyond optional Low ones |
 | New teammate starts a session before the plugin is registered | analysis-setup asks for a new session and does not continue |

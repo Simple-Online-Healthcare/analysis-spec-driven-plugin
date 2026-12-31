@@ -13,18 +13,23 @@ checked objectively. Never pass a result from reading the SQL alone.
 ## Inputs
 
 - The analysis folder: `methodology.md`, `study_base.sql` (if the pack has one),
-  `<topic>.sql`, `<topic>_results.json`, `evidence_index.md`.
+  `<topic>.sql`, `<topic>_results.json`, `evidence_index.md`, and the version history in
+  `final_verification.md` (earlier versions and the commits that hold their files).
 - The **agreed design** from `methodology.md`, especially the observation cutoff, the
   Done-when checks and the definitions used.
 - Read access to the same sources through the user's own read-only role.
 
 ## Process
 
-1. **Inventory.** List every topic SQL file and every results version, using the naming
-   rules in `skills/analysis-workflow/references/evidence-pack.md`. Include original,
-   date-only, timestamp-only and timestamp-plus-run-ID files. Pair each with its recorded
-   SQL/base revision, not automatically the current files. Flag missing halves as
-   **NOT REPLAYABLE**; the missing-file gate still blocks handover.
+1. **Inventory.** List every topic SQL file and every results file in the folder, using the
+   naming rules in `skills/analysis-workflow/references/evidence-pack.md`. New packs hold
+   one current results file per statement; older packs may also hold date-only,
+   timestamp-only and timestamp-plus-run-ID files, which are inventoried too. Pair each
+   with its recorded SQL/base revision, not automatically the current files. Flag missing
+   halves as **NOT REPLAYABLE**; the missing-file gate still blocks handover. Read the
+   version history in `final_verification.md` for earlier versions that are no longer in
+   the folder. List any saved results file that `evidence_index.md` maps to no claim,
+   visual or check as a Low finding (it should be removed).
 2. **Fingerprint the SQL.** Use the pack's `sql_hash_method` (new packs:
    `file-statement-v1`, defined in `skills/analysis-workflow/references/evidence-pack.md`).
    Compute the SHA-256 of each statement exactly as that method defines and compare with
@@ -38,7 +43,8 @@ checked objectively. Never pass a result from reading the SQL alone.
    inclusivity and timezone. Flag any query that reads "now" or has no upper time bound.
 4. **Re-run read-only.** Run a step only after its SQL fingerprint matches `sql_sha256`,
    its used base fingerprint matches `base_sha256` (or is NOT USED), and its cutoff
-   check passes. Use the retained matching revision if the current files differ. With
+   check passes. If the current files differ from the recorded `sql_revision`, read the SQL
+   and base from that commit (`git show <sql_revision>:<path>`). With
    no matching revision, a differing hash or failed cutoff is **CHECK FAILED**; an
    uncheckable required hash/cutoff is **NOT RUN**. Do not execute either case or dependent
    steps with an unverified base. Missing files follow the verdict precedence below.
@@ -50,7 +56,7 @@ checked objectively. Never pass a result from reading the SQL alone.
    - **Counts and denominators:** exact match.
    - **Rates:** match to the precision reported.
    - **Row counts and schema:** match the saved `schema` and row counts.
-6. **Classify each result version.** Use the verdict rules below; record every failed or
+6. **Classify each results file.** Use the verdict rules below; record every failed or
    unavailable check even when another failure determines the verdict.
 7. **Fallback for NOT REPLAYABLE steps.** Recompute what can be recomputed from the saved
    aggregates alone: rates from counts and denominators, differences, interval endpoints,
@@ -67,13 +73,16 @@ checked objectively. Never pass a result from reading the SQL alone.
 
 ## Verdict rules (shared with the workflow)
 
-**Gate scope:** check and report every results version. Treat each as current evidence
-unless `evidence_index.md` explicitly marks it superseded, names its replacement and
-records the correction and reason. A superseded failure is resolved for the gate only
-after its replacement independently passes and all affected report, chart and downstream
-result references use that replacement. Preserve the original files and failure verdict;
-report them separately as history, not as a pass. Missing files still violate pack
-completeness. Changing the agreed design requires the user's agreement before rerunning.
+**Gate scope:** check and report every results file in the folder; each is current
+evidence. Earlier versions that are no longer in the folder are read from the version
+history in `final_verification.md`: each needs its run ID, verdict, reason replaced and the
+commit that holds its files. A failed earlier version is resolved for the gate only after
+its replacement independently passes and all affected report, chart and downstream result
+references use that replacement; until then it stays in gate scope and blocks. Keep its
+failure verdict in the history and report it separately, not as a pass. An earlier
+version removed from the folder with no history row is a gap: report it. Missing files
+still violate pack completeness. Changing the agreed design requires the user's agreement
+before rerunning.
 
 | Per-result verdict | Meaning | Verification gate |
 |---|---|---|
@@ -95,9 +104,10 @@ expired time-travel window with no retained snapshot or overwritten values with 
 history. Later freshness watermarks, changed rows or a non-atomic original run alone do
 not prove this. Try the unchanged replay where possible; a non-atomic run can still MATCH.
 
-**Repair:** restore the original SQL/base and re-verify. If a correction is needed, execute
-the corrected SQL and save a new results version with its hashes and execution metadata,
-preserving the original evidence, then verify it independently. Changing a stored hash to
+**Repair:** restore the original SQL/base and re-verify. If a correction is needed, commit
+the corrected SQL, execute it and save its results in place of the old file with new
+hashes and execution metadata; the original stays readable at its commit and gets a row in
+the version history. Then verify the new results independently. Changing a stored hash to
 fit the current SQL does not prove provenance or repair a cutoff failure.
 
 **Overall:** apply these rules to current evidence and unresolved historical failures in
@@ -143,7 +153,7 @@ Run at: <timestamp>   Source freshness at re-run: <per source>
 - <check> (Needs-human): NEEDS SIGN-OFF: summary <...>
 
 ### Superseded history
-- <original results / unchanged verdict / correction / verified replacement / updated references>
+- <earlier version from final_verification.md / commit holding its files / unchanged verdict / correction / verified replacement / updated references>
 
 ### Scratch objects
 - created: <list or none>; dropped: <list or none>

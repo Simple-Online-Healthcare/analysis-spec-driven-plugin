@@ -40,7 +40,7 @@
 | Length | Target 1,500 words for the main report. Hard maximum 2,000 words. Counted only with the `report-writing` skill's `scripts/count_words.py`; that script defines what counts. This row is the only place the limit is set. |
 | Reading time | Up to about 10 minutes of reading plus about 2 for the visuals. 12 minutes at most. |
 | Minimum visuals | 1 per report (a chart or a flowchart; a table alone does not count) |
-| Chart tooling | The plugin's shared chart module, `report-writing/scripts/charts.py` (matplotlib, see `requirements.txt`), copied into each analysis folder. It writes the published PNG directly. Flowcharts: mermaid via `npx`. |
+| Chart tooling | The plugin's shared chart module, `report-writing/scripts/charts.py` (matplotlib, see `requirements.txt`), copied into each analysis folder. It writes the published PNG directly; chart images are generated on demand and not committed (only each chart's `.data.json`). Flowcharts: mermaid via `npx`. |
 | Roadmap location | Optional. Where the team's roadmap lives, for example a Confluence page. Leave out if analyses are often not roadmap work; reports then show no roadmap column. |
 | Small-count handling | Decided per analysis in the Design phase and recorded in `methodology.md`. |
 | Sensitive data rule | No personal identifiers, emails, free text or record-level health detail in reports, results files or skill resources. Saved results are aggregates only. |
@@ -55,6 +55,11 @@ analysis folder named by the Profile.
 
 - Each reported result has its SQL, its saved aggregate result, and a place in
   `evidence_index.md`.
+- The pack holds what the final report and its verification checks cite, and nothing
+  else: the current version of each cited statement and its results, the chart data, and
+  the scripts that rebuild them. Earlier versions live in Git history, recorded in
+  `final_verification.md`. Queries run but not kept get one line each in
+  `methodology.md`. Generated chart images are not committed.
 - SQL is saved exactly as executed, with brief intent comments.
 - The pack is saved to the repository through a pull request. Working files that are not
   evidence are not saved.
@@ -174,7 +179,8 @@ Before a PR can merge:
 - Every pack file exists and `evidence_index.md` is complete.
 - `replay-verifier` meets the verification gate in `agents/replay-verifier.md`,
   **Verdict rules**, including its gate scope and verified-replacement requirements.
-  Every result version is accounted for; superseded failures retain their verdict and
+  Every earlier result version is accounted for in the version history in
+  `final_verification.md`, with its commit; superseded failures retain their verdict and
   correction history. Only MATCH, or NOT REPLAYABLE due to
   demonstrably unrecoverable sources with a complete pack and passing fallback checks,
   can pass. Failed, partial, unrun or uncheckable verification blocks the merge. Record
@@ -184,7 +190,7 @@ Before a PR can merge:
   fix or by the user's explicit acceptance, recorded in `final_verification.md`
   (see §5). A `report-checker` or `writing-checker` High issue is closed only by a fix.
 - Each `report-checker` and `writing-checker` result names the SHA-256 of the report,
-  chart and `methodology.md` files it checked, and those match the files being handed
+  chart `.data.json` and `methodology.md` files it checked, and those match the files being handed
   over. A later edit needs the matching recheck.
 - The user has approved the report.
 
