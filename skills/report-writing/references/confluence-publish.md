@@ -54,7 +54,10 @@ cortex secret store ATLASSIAN_API_TOKEN --prompt
 
 1. Create or find the page and note its page ID. For a new page, create it as a **draft**
    first.
-2. Upload each PNG as an attachment. Inject the token with `cortex secret run`, which
+2. Run `python3 render_visuals.py --check` first and stop publishing if it fails: the
+   committed chart data no longer matches the results, and regenerating and reviewing it is
+   a separate step. Then render (`python3 render_visuals.py`); the PNGs are build outputs and
+   are not in the repository. Upload each PNG as an attachment. Inject the token with `cortex secret run`, which
    keeps the value out of the conversation:
 
    ```bash
@@ -108,9 +111,12 @@ cortex secret store ATLASSIAN_API_TOKEN --prompt
 
 ## Route B: manual drag-in (fallback, always available)
 
-1. Create the page (or update it) with the MCP, leaving a clearly labelled gap per image:
-   a heading-free paragraph reading `[Image: <file name>: <what it shows>]`.
-2. Give the user the PNG paths.
+1. Run `python3 render_visuals.py --check` and stop if it fails; then render
+   (`python3 render_visuals.py`). Do this before touching the page, so a failed check never
+   leaves a live page with image gaps.
+2. Create the page (or update it) with the MCP, leaving a clearly labelled gap per image:
+   a heading-free paragraph reading `[Image: <file name>: <what it shows>]`. Give the user the
+   PNG paths.
 3. The user drops each PNG into place in Confluence and deletes the placeholder.
 4. Ask the user to confirm, then fetch the page to check the placeholders are gone.
 

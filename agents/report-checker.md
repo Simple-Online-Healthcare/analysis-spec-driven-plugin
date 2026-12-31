@@ -18,8 +18,9 @@ to its owner, not as an issue.
 
 - The report (the current report named in `evidence_index.md`; `executive_study.md` by
   default) and its charts.
-- The exact saved results versions cited by the report or mapped in `evidence_index.md`,
-  including dated reruns; `methodology.md` and the corresponding executed SQL.
+- The exact saved results files cited by the report or mapped in `evidence_index.md`
+  (in older packs, including dated reruns); `methodology.md` and the corresponding
+  executed SQL.
 - The Profile: length, minimum visuals, roadmap location.
 - `skills/report-writing/SKILL.md`, its `visuals.md` and `plain-writing.md` references, and
   `scripts/count_words.py`.
@@ -27,7 +28,12 @@ to its owner, not as an issue.
 
 ## Process
 
-Record the full SHA-256 of the report, of each chart image and of `methodology.md`.
+Record the full SHA-256 of the report, of each chart's `.data.json` and of `methodology.md`.
+Chart images are generated and not committed, so their hashes are not stable. To look at
+them, first run `python3 render_visuals.py --check` and stop with a High issue if it fails:
+rendering rewrites each `.data.json`, so rendering before the check would replace the chart
+evidence under review. Once the check passes, render into a scratch copy of the folder (or
+render in place and confirm with `git status` that no `.data.json` changed).
 
 1. **Executive read. Do this first, before opening any other input.** Read only the
    summary and "What this report supports", with the charts, as a decision maker given
@@ -114,7 +120,9 @@ reason to reopen it.
 
 - **High:** blocking. Over the hard maximum; fewer than `max(1, Profile minimum)` visuals;
   a measured value that is untraced or differs from its cited saved result; a design date
-  not supported by methodology or executed SQL; an ambiguous results version; a ticket ID,
+  not supported by methodology or executed SQL; an ambiguous results version (a claim or
+  visual not mapped to exactly one results file, for example two files for the same
+  statement with neither named in `evidence_index.md`); a ticket ID,
   colleague name, owner or identifier in the body; anonymous record-level entries or
   sensitive free text; a causal claim the evidence cannot support; a label, headline or
   chart title stronger than what was measured; a missing record presented as a confirmed
@@ -137,7 +145,7 @@ reason to reopen it.
 ```
 ## Report Check
 Verdict: PASS | HIGH ISSUES FOUND
-Files checked: <path> sha256 <full 64-character digest>, one line per report, chart and methodology.md
+Files checked: <path> sha256 <full 64-character digest>, one line per report, chart .data.json and methodology.md
 Words: <count> (count_words.py; target <Profile>, maximum <Profile>)   Reading time: ~<n> min + ~2 min visuals
 Visuals: <count> (minimum <n>)
 Re-review: <n> fixed, <n> still open, <n> new | first review

@@ -282,19 +282,51 @@ class ChartsTests(unittest.TestCase):
         fractions = [(0.5, 1), (1.5, 2), (3.5, 3)]
         self.assertEqual(self.complete(fractions)[0], [0.5, 1.5, 3.5])
 
-    def test_check_fails_when_the_image_is_replaced(self):
+    def test_check_needs_only_the_data_file(self):
+        # Images are build outputs and are not committed: a clean checkout has only
+        # .data.json, and the check must still pass, and still fail on a changed number.
         self.build_timeseries(self.make())
-        png = self.dir / "visuals/weekly.png"
-        png.write_bytes(png.read_bytes() + b"\0")
+        for ext in ("png", "svg"):
+            (self.dir / f"visuals/weekly.{ext}").unlink()
+        c = self.make(check=True)
+        self.build_timeseries(c)
+        self.assertTrue(c.finish(exit=False), c.failures)
+        self.weekly[0]["rate"] = 0.31
+        self.write("weekly_results.json", self.weekly)
         c = self.make(check=True)
         self.build_timeseries(c)
         self.assertFalse(c.finish(exit=False))
-        self.assertTrue(any("weekly.png is not the image" in f for f in c.failures))
+        self.assertTrue(any("'series'" in f for f in c.failures))
+
+    def test_data_file_holds_no_image_hashes(self):
+        self.build_timeseries(self.make())
+        data = json.loads((self.dir / "visuals/weekly.data.json").read_text())
+        self.assertNotIn("files", data)
+        self.assertEqual(data["charts_version"], self.charts.CHARTS_VERSION)
+
+    def test_check_accepts_a_data_file_with_old_image_hashes(self):
+        # charts.py 1.0.0 recorded image hashes in .data.json; those packs still check.
+        self.build_timeseries(self.make())
+        path = self.dir / "visuals/weekly.data.json"
+        data = json.loads(path.read_text())
+        data["files"] = {"png": "0" * 64, "svg": "0" * 64}
+        path.write_text(json.dumps(data))
+        c = self.make(check=True)
+        self.build_timeseries(c)
+        self.assertTrue(c.finish(exit=False), c.failures)
+
+    def test_check_still_rejects_an_unsafe_svg_on_disk(self):
+        self.build_timeseries(self.make())
+        svg = self.dir / "visuals/weekly.svg"
+        svg.write_text(svg.read_text().replace("</svg>", "<script>x</script></svg>"))
+        c = self.make(check=True)
+        self.build_timeseries(c)
+        self.assertFalse(c.finish(exit=False))
 
     def test_restyle_does_not_fail_the_check(self):
         self.build_timeseries(self.make())
         self.charts.STYLE["palette"] = list(reversed(self.charts.STYLE["palette"]))
-        self.build_timeseries(self.make())  # a restyle re-renders all three files
+        self.build_timeseries(self.make())  # a restyle re-renders the images
         c = self.make(check=True)
         self.build_timeseries(c)
         self.assertTrue(c.finish(exit=False), c.failures)

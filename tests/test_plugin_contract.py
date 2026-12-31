@@ -84,14 +84,46 @@ class PluginContractTests(unittest.TestCase):
         self.assertIn("Measured values", report)
         self.assertIn("design dates", report)
 
-    def test_rerun_names_and_original_evidence(self):
+    def test_current_version_only_and_history_in_git(self):
         pack = text("skills/analysis-workflow/references/evidence-pack.md")
-        for suffix in ("", "_<yyyy-mm-dd>", "_<yyyymmdd>", "_<yyyymmddThhmmssZ>",
+        rules = pack.split("## Rules for the pack", 1)[1]
+        self.assertIn("**Current version only.**", rules)
+        self.assertIn("replaces\n  it in a new commit", rules)
+        self.assertIn("**Cited only.**", rules)
+        self.assertIn("generated chart images", rules)
+        self.assertNotIn("Create the file exclusively", pack)
+        # Older packs' suffixed names are still recognised, for reading.
+        for suffix in ("_<yyyy-mm-dd>", "_<yyyymmdd>", "_<yyyymmddThhmmssZ>",
                        "_<yyyymmddThhmmssZ>_<run_id>"):
             self.assertIn(f"<topic>_results{suffix}.json", pack)
-        self.assertIn("Create the file exclusively", pack)
-        self.assertIn("do not replace the original hash", pack)
+        self.assertIn("Never edit a stored hash", pack)
         self.assertIn("sql_revision", pack)
+        history = pack.split("### final_verification.md", 1)[1].split("###", 1)[0]
+        for field in ("version history", "run_id", "commit"):
+            self.assertIn(field, history)
+        self.assertIn("Queries run but not kept", pack.split("### methodology.md", 1)[1])
+        verifier = text("agents/replay-verifier.md")
+        self.assertIn("version history in `final_verification.md`", verifier)
+        self.assertIn("git show <sql_revision>:<path>", verifier)
+        self.assertIn("with its commit", text("AGENTS.example.md"))
+
+    def test_chart_images_are_not_evidence(self):
+        visuals = text("skills/report-writing/references/visuals.md")
+        self.assertIn("needs no images on disk", visuals)
+        self.assertIn("Do not\ncommit the PNG or SVG", visuals)
+        for path in ("agents/report-checker.md", "skills/analysis-workflow/SKILL.md",
+                     "AGENTS.example.md"):
+            with self.subTest(file=path):
+                self.assertIn("`.data.json`", text(path))
+        publishing = text("skills/report-writing/references/confluence-publish.md")
+        for route in (publishing.split("## Route B", 1)[0], publishing.split("## Route B", 1)[1]):
+            # The committed data is checked before rendering rewrites it.
+            self.assertLess(route.index("render_visuals.py --check"),
+                            route.index("(`python3 render_visuals.py`)"))
+        checker = text("agents/report-checker.md")
+        self.assertLess(checker.index("render_visuals.py --check"),
+                        checker.index("render into a scratch copy"))
+        self.assertIn("unrecorded version", text("agents/replay-verifier.md"))
 
     def test_no_em_dash_anywhere(self):
         dash = "\u2014"

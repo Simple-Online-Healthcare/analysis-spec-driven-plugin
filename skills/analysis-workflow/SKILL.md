@@ -101,7 +101,8 @@ recommendation. This is where the approach is chosen. The **analysis queries** t
 produce reported numbers do not run until the design is agreed. Read-only exploratory
 queries that inform a decision (for example, row counts under each option, or checking
 what a field contains) are fine at this stage. Cite them as evidence in the question, and
-rerun anything you later report as a saved, commented statement in Run.
+rerun anything you later report as a saved, commented statement in Run. Exploratory
+queries are not saved; list them under "Queries run but not kept" in `methodology.md`.
 
 **Which questions.** Only ones whose answer changes what gets measured or shown. Skip
 anything a definition of record or an earlier analysis already settles, and say which one
@@ -164,18 +165,25 @@ This design is what `method-reviewer` and `replay-verifier` check against.
 
 Follow `references/evidence-pack.md` for the file shapes.
 
-- Run the queries. Save each statement **exactly as executed** to `<topic>.sql`, with
-  intent comments per `AGENTS.md` §9. Share a base CTE across related queries in
-  `study_base.sql`.
+- Run the queries. Commit the SQL first, then save each statement **exactly as executed**
+  to `<topic>.sql`, with intent comments per `AGENTS.md` §9. Share a base CTE across
+  related queries in `study_base.sql`.
 - Save each result to `<topic>_results.json`: aggregates only, with schema, row counts,
-  query ID, SHA-256 of the SQL body, and the cutoff. No personal or record-level data.
+  query ID, SHA-256 of the SQL body, and the cutoff. No personal or record-level data. A
+  re-run replaces the file in a new commit (the earlier version stays in Git history and
+  gets a row in the version history in `final_verification.md`); never keep dated copies
+  beside it.
+- Keep only what the report or a verification check will cite. When a step turns out to
+  be inconclusive or not needed, remove its SQL and results and add one line under
+  "Queries run but not kept" in `methodology.md`.
 - Record source **freshness** at run time and the code or definition revision used.
 - Record every scratch object created and keep it in the user's scratch schema.
 - Build the visuals **from the saved results**, never from numbers typed by hand. Copy
   `report-writing/scripts/charts.py` into the analysis folder, write `render_visuals.py`
-  with it, and run `python3 render_visuals.py --check` after building.
+  with it, and run `python3 render_visuals.py --check` after building. Commit each chart's
+  `.data.json`, not its PNG or SVG.
 - Maintain `evidence_index.md` as you go: artifact, what it establishes, execution
-  boundary (what was and was not run).
+  boundary (what was and was not run, and what was run but not kept).
 
 If a query fails or the result surprises you, say so and re-check the design before
 continuing. Do not quietly adjust a definition to get a cleaner number.
@@ -218,10 +226,10 @@ Implication so it makes sense to someone who missed the point of the finding.
 - State the population, definitions and limits beside the claims they affect.
 - End with "What this report supports" and a short statement of what the study does
   **not** establish.
-- Save to `executive_study.md`. Detail goes in the pack with links, not in the body. If
-  the report is rewritten after verification, keep the new report and its charts in a
-  `report/` subfolder so the verified files stay unchanged. Record the current report's
-  path in `evidence_index.md`.
+- Save to `executive_study.md` (or the report path the Profile names). Detail goes in the
+  pack with links, not in the body. If the report is rewritten after verification, edit it
+  in place; the verified version stays in Git history. Record the current report's path
+  in `evidence_index.md`.
 
 ---
 
@@ -268,9 +276,11 @@ warehouse re-run.
 
 ## Hand over
 
-1. Check `git status`. Stage only this analysis: the pack, the visuals and the report. No
-   scratch files, no record-level extracts. Before committing, compare the SHA-256 of the
-   **staged** report, chart and `methodology.md` files (`git show :<path> | shasum -a 256`)
+1. Check `git status`. Stage only this analysis: the pack, the chart `.data.json` files
+   and the report. No scratch files, no record-level extracts, no chart PNG or SVG, no
+   uncited results, no copies of earlier result versions. Before committing, compare the
+   SHA-256 of the **staged** report, chart `.data.json` and `methodology.md` files
+   (`git show :<path> | shasum -a 256`)
    with the review hashes in `evidence_index.md`. A mismatch needs the matching recheck
    first (`AGENTS.md` §8); restage any file the recheck changes, then compare again.
    If a repository filter (for example `nbstripout`) fails because of notebooks outside this
@@ -280,10 +290,12 @@ warehouse re-run.
    (`nbstripout <file>`), check no output remains, then stage.
 2. Commit with the ticket ID if there is one. Push the branch and open a PR to the base
    branch. The body carries: the question, the agreed design, the verification result,
-   the known limits, and the visuals as images.
+   the known limits, and the main visuals as images attached to the PR (rendered from
+   the committed data; the images themselves are not committed).
 3. Publish to Confluence **only with explicit permission**, following
    `report-writing/references/confluence-publish.md`. Before publishing, confirm the
-   report, chart and `methodology.md` hashes still match the recorded review, and that no
+   report, chart `.data.json` and `methodology.md` hashes still match the recorded
+   review, render the charts fresh, and check that no
    placeholder or local file link remains in the page. Draft first, reuse the existing
    page, never create numbered duplicates. Complete its **After publishing** step so
    the committed pack and PR both link to the page.
