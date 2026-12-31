@@ -135,7 +135,7 @@ class PluginContractTests(unittest.TestCase):
     def test_writing_rules_and_checker(self):
         rules = text("AGENTS.example.md")
         section = rules.split("## 12. Writing style (blocking)", 1)[1]
-        for rule in ("No jargon", "Explain the implication", "Counts before percentages",
+        for rule in ("No jargon", "Explain the implication", "A count beside every percentage",
                      "No em dash", "writing-checker"):
             self.assertIn(rule, section)
         checker = text("agents/writing-checker.md")
@@ -246,6 +246,72 @@ class PluginContractTests(unittest.TestCase):
                        "writing-checker", "Do not write a setup report to a file"):
             self.assertIn(needle, setup)
         self.assertIn("analysis-setup", text("skills/analysis-workflow/SKILL.md"))
+
+    def test_hypotheses_sit_beside_findings(self):
+        template = text("skills/report-writing/references/report-template.md")
+        finding = template.split("## [Finding 1 as a sentence]", 1)[1].split("## [Finding 2", 1)[0]
+        self.assertLess(finding.index("**Hypothesis:**"), finding.index("**Implication:**"))
+        self.assertNotRegex(template, r"(?m)^## .*[Hh]ypothes")
+        self.assertIn("Aim for why, not only what", text("skills/analysis-workflow/references/method-rules.md"))
+        workflow = text("skills/analysis-workflow/SKILL.md")
+        explain = workflow.split("## Explain", 1)[1].split("## Write", 1)[0]
+        for needle in ("propose the hypotheses", "confirm, reject or add", "Do not pad"):
+            self.assertIn(needle, explain)
+        self.assertIn("The operator's explanations", workflow.split("## Frame", 1)[1].split("## Design", 1)[0])
+        for agent in ("method-reviewer", "report-checker", "writing-checker"):
+            with self.subTest(agent=agent):
+                self.assertIn("**Hypothesis**", text(f"agents/{agent}.md"))
+        self.assertIn("labelled **Hypothesis**", text("AGENTS.example.md").split("## 7.", 1)[1])
+
+    def test_confluence_review_loop(self):
+        publishing = text("skills/report-writing/references/confluence-publish.md")
+        loop = publishing.split("## Review on Confluence", 1)[1].split("## After publishing", 1)[0]
+        for step in ("Read the comments", "Answer in chat first", "Reply under each comment",
+                     "When the operator edits the page", "no\n   differences", "version 1"):
+            self.assertIn(step, loop)
+        self.assertTrue((ROOT / "skills/report-writing/scripts/confluence_page.py").is_file())
+
+    def test_progress_and_review_discipline(self):
+        workflow = text("skills/analysis-workflow/SKILL.md")
+        informed = workflow.split("## Keeping the operator informed", 1)[1].split("## ", 1)[0]
+        self.assertIn("two minutes", informed)
+        self.assertIn("in the background", informed)
+        shell = workflow.split("## Working safely in the shell", 1)[1].split("---", 1)[0]
+        for habit in ("No `rm` with a glob", "file tool", "safe to run twice"):
+            self.assertIn(habit, shell)
+        self.assertIn("did not get the list", workflow)
+        self.assertIn("within 5% of the Profile's maximum", workflow)
+        for agent in ("report-checker", "writing-checker"):
+            with self.subTest(agent=agent):
+                self.assertIn("Re-review without the earlier list", text(f"agents/{agent}.md"))
+
+    def test_shared_runner_is_the_route(self):
+        self.assertTrue((ROOT / "skills/analysis-workflow/scripts/run_queries.py").is_file())
+        pack = text("skills/analysis-workflow/references/evidence-pack.md")
+        self.assertIn("run_queries.py             copy of the plugin's shared query runner", pack)
+        self.assertIn("refuses to run while any pack SQL, results", pack)
+        self.assertIn("scripts/run_queries.py", text("skills/analysis-workflow/SKILL.md"))
+
+    def test_before_running_checks(self):
+        method = text("skills/analysis-workflow/references/method-rules.md")
+        section = method.split("## 12. Before running", 1)[1]
+        for item in ("ends at the cutoff", "run time are declared", "`ORDER BY`",
+                     "activity by day", "same dates", "series over time", "only what changed"):
+            self.assertIn(item, section)
+        self.assertIn("**Before running.**", text("agents/method-reviewer.md"))
+        self.assertIn("method rules §12", text("skills/analysis-workflow/SKILL.md"))
+
+    def test_number_order_and_known_terms_come_from_the_profile(self):
+        rules = text("AGENTS.example.md")
+        profile = rules.split("## 1. Evidence pack", 1)[0]
+        for row in ("| Number order |", "| Known terms |"):
+            self.assertIn(row, profile)
+        section = rules.split("## 12. Writing style (blocking)", 1)[1]
+        self.assertIn("Never give a percentage alone", section)
+        self.assertIn("**Known\n  terms**", section)
+        checker = text("agents/writing-checker.md")
+        self.assertIn("the wrong order is Low, never High", checker)
+        self.assertIn("Do not flag a term in the Profile's **Known terms**", checker)
 
     def test_publishing_example_and_handover(self):
         publishing = text("skills/report-writing/references/confluence-publish.md")

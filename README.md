@@ -32,13 +32,13 @@ here.
 | Component | Purpose |
 |-----------|---------|
 | `AGENTS.example.md` | The mandatory, blocking rules plus an **Analysis Profile** (the only team-specific block). Copy to your analysis repo root as `AGENTS.md` and edit the Profile. |
-| `skills/analysis-workflow/` | The workflow skill. Routes by intent and runs the phases. |
+| `skills/analysis-workflow/` | The workflow skill. Routes by intent and runs the phases. Includes `scripts/run_queries.py`, the shared query runner every pack copies (statement hashing, commit guard, stable names, partial runs, pre-run checks). |
 | `skills/analysis-setup/` | The instruction book. Checks a new teammate's setup step by step and tells them exactly what to do. |
-| `skills/report-writing/` | How reports are written: plain English, visuals, length, template, Confluence publishing. Includes `references/plain-writing.md` (the plain-words list and writing rules), `scripts/charts.py` (the shared chart module every report's charts are built with) and `scripts/count_words.py` (the one word count every checker uses). |
+| `skills/report-writing/` | How reports are written: plain English, visuals, length, template, Confluence publishing. Includes `references/plain-writing.md` (the plain-words list and writing rules), `scripts/charts.py` (the shared chart module every report's charts are built with), `scripts/count_words.py` (the one word count every checker uses) and `scripts/confluence_page.py` (convert a report for Confluence, list review comments, reply, and diff the page against the report). |
 | `agents/replay-verifier` | Re-runs saved SQL and compares to saved results. |
 | `agents/method-reviewer` | Checks the design against the method rules. |
 | `agents/report-checker` | Reads the report as a decision maker first, then checks words, visuals, traceability and what each claim means. |
-| `agents/writing-checker` | Checks grammar, flow, tone and ease of understanding, and enforces the writing rules (no jargon, counts before percentages, no em dash, clear implications). |
+| `agents/writing-checker` | Checks grammar, flow, tone and ease of understanding, and enforces the writing rules (no jargon, a count beside every percentage, no em dash, clear implications). |
 | `docs/field-feedback.md` | Every rule tied to a failure that was actually observed. Add to it. |
 
 ### Design principle
@@ -95,8 +95,9 @@ as contributions rather than forks.
 
 ## The workflow
 
-1. **Frame**: the decision the analysis informs, the reader, the stage requested and what
-   a "no change" answer would mean. A narrow question gets a short answer, not a study.
+1. **Frame**: the decision the analysis informs, the reader, the stage requested, what
+   a "no change" answer would mean, and the operator's own view of why. A narrow question
+   gets a short answer, not a study.
 2. **Design**: one question at a time. Ends with the agreed design, each check marked
    Objective or Needs-human, and a **visual brief** saying what pictures the report needs.
 3. **Run**: SQL, aggregate results and query IDs saved as the evidence pack; visuals
@@ -105,9 +106,11 @@ as contributions rather than forks.
    in `final_verification.md`) and reports replay,
    provenance and cutoff outcomes. Failed, partial and unrun checks block handover;
    unrecoverable sources require documented passing fallback checks.
-5. **Write**: the report, from verified results only.
-6. **Review**: `method-reviewer`, `report-checker` and `writing-checker`.
-7. **Hand over**: PR to the analysis repo. Publish to Confluence only with explicit
+5. **Explain**: ask why. Propose hypotheses for the main findings, test what the data can,
+   and agree them with the operator. They sit beside their findings, labelled.
+6. **Write**: the report, from verified results only.
+7. **Review**: `method-reviewer`, `report-checker` and `writing-checker`.
+8. **Hand over**: PR to the analysis repo. Publish to Confluence only with explicit
    permission.
 
 ## Contributing

@@ -39,13 +39,13 @@ Honour the stage the user asked for: explain, review, draft, revise or publish.
 |----------|------|
 | Reader | An intelligent executive without analytics or engineering knowledge |
 | Voice | Third person: "The study found...", "Customers...", "The next step is...". No "I", "we", "you", assistant narration or comments about how the report was produced |
-| Reading level | Plain English at about a tenth-grade level. Short sentences. Define unfamiliar terms at first use. |
+| Reading level | Plain English at about a tenth-grade level. Short sentences. Define unfamiliar terms at first use; the Profile's Known terms need no definition. |
 | Length | The Profile's length, counted with `scripts/count_words.py` (`python3 scripts/count_words.py <report>`). Do not pad to reach a number. |
 | Reading time | The Profile's reading time. |
 | Visuals | At least `max(1, Profile minimum)`. See `references/visuals.md`. |
 | Names and IDs | No ticket IDs, PR IDs, query IDs, agent names or named colleagues in the body. Use a study title or a business description. |
 | Privacy | No personal identifiers, emails, sensitive free text or record-level detail |
-| Plain writing | No jargon. No em dash. Counts with their total before any percentage. Every finding has an Implication that explains itself. See `references/plain-writing.md` |
+| Plain writing | No jargon (the Profile's Known terms excepted). No em dash. A count and its total beside every percentage, in the Profile's Number order. Every finding has an Implication that explains itself. See `references/plain-writing.md` |
 
 Use dense, plain content. If a figure matters, say what it counts: people, accounts,
 orders or events. Replace vague words with the exact observation or a plain definition.
@@ -75,6 +75,12 @@ Business question -> who and what was measured -> main findings
 - Give each defined term the shortest familiar label that keeps what was measured, and use
   it the same way in every heading, table and chart (`references/plain-writing.md` §2).
 - Distinguish what happened, why it may have happened, and what action should be tested.
+- **Aim for why, not only what.** What happened is easier to show and less valuable. Where
+  the evidence points to a likely cause, or the operator has one, put it beside the finding
+  as a labelled **Hypothesis**: what fits it, what the data cannot show, and how it could
+  be tested (`references/report-template.md`). A hypothesis is never written as a finding
+  or a certainty. Not every finding needs one; where the cause is unknown, say so in one
+  line rather than leave the reader to assume one.
 - State measured impact separately from potential opportunity. Never invent retained
   customers, recoverable revenue or causal lift.
 - Name earlier work by subject when it supplies a finding. Do not clutter the story with
@@ -157,7 +163,7 @@ Delegate the mechanical checks to `report-checker` and the language checks to
 
 ## References
 
-- `references/plain-writing.md`: the plain-words list, counts before percentages, how to
+- `references/plain-writing.md`: the plain-words list, a count beside every percentage, how to
   write the Implication, punctuation and tone.
 - `references/report-template.md`: the report structure.
 - `references/visuals.md`: chart-type rules, the chart module, flowcharts, rendering and

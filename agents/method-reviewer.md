@@ -39,7 +39,10 @@ evidence and decide whether it holds.
 6. **Missing data.** Coverage of key fields is reported as a result. No latest value is
    attached to past events. Known-value subsets are not presented as everyone.
 7. **Association vs causation.** No causal wording the design cannot support. No invented
-   impact, lift or revenue.
+   impact, lift or revenue. A possible cause stated as a labelled **Hypothesis** beside its
+   finding is welcome and is not a causal claim; check that it says what the data cannot
+   show and does not contradict the saved results. A hypothesis written as a finding, a
+   cause or a certainty is High. A finding without a hypothesis is not an issue.
 8. **Visual brief.** Each planned visual can answer the question it was chosen for, and the
    saved results contain the data it needs.
 9. **Chart derivations.** Read `render_visuals.py`. Every `Charts.derive` call computes its
@@ -61,6 +64,13 @@ evidence and decide whether it holds.
    named and was agreed in Design, groups are like for like within each phase, a sample ratio
    mismatch check passed, and splits by segment after the event are adjusted for multiple
    comparisons and labelled hypothesis generating (method rules §11).
+13. **Before running.** Each item in method rules §12 holds for every saved query: event
+   reads end at the cutoff; values read at run time are declared; every result has a full
+   `ORDER BY` ending on a unique key; dates of real-world events (an offer period, a
+   launch) are measured from activity by day and cited, so check each design date against
+   the data; compared groups cover the same dates or the difference is stated; a trend claim
+   rests on a saved series. A missing end bound or an event date that the data contradicts
+   is High.
 
 ## Constraints
 

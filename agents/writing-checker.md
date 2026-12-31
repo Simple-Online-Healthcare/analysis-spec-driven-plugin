@@ -1,6 +1,6 @@
 ---
 name: writing-checker
-description: "Checks grammar, flow, tone and ease of understanding, and enforces the plain-writing rules: no jargon, counts before percentages, no em dash, clear implications."
+description: "Checks grammar, flow, tone and ease of understanding, and enforces the plain-writing rules: no jargon, a count beside every percentage, no em dash, clear implications."
 ---
 
 # Writing-Checker Agent: Does This Read Well for Everyone?
@@ -22,7 +22,7 @@ a pointer to its owner, not as an issue.
   description draft, a Confluence draft or any other prose a person will read.
 - `AGENTS.md` §12 (the writing rules) and `skills/report-writing/references/plain-writing.md`
   (the plain-words list and examples).
-- The Profile, for the report voice.
+- The Profile, for the report voice, the **Number order** and the **Known terms**.
 - On a re-review: the previous issue list from this agent.
 
 ## Process
@@ -35,9 +35,12 @@ first as a reader from outside the team, then as a technical colleague.
    - List every percentage. For each, say where its count and total are. A total stated in
      a table's caption or column header covers the cells beneath it; otherwise the count
      and total sit in the same sentence or table row (`plain-writing.md` §3). A
-     percentage with no count and total is High.
+     percentage with no count and total is High. Check the order against the Profile's
+     **Number order** (with no row, count first); the wrong order is Low, never High.
    - Search for each word in the plain-words list and for vague words ("pattern", "signal",
      "trend", "driver", "insight"). For each hit, say whether it is explained in brackets.
+     Do not flag a term in the Profile's **Known terms**, and do not ask for it to be
+     defined.
    - Find the longest sentences and list any over 30 words.
    - Check spelling. Use the spelling style the document already uses (the team writes in
      British English). Flag mixing.
@@ -57,13 +60,19 @@ first as a reader from outside the team, then as a technical colleague.
    In plain words, it must say what the finding means for the business, why it matters,
    and what happens if nobody acts or which decision it changes. It may quote a number
    from the finding when the consequence depends on it. An Implication that only restates
-   the finding is High. A missing Implication is High.
+   the finding is High. A missing Implication is High. A **Hypothesis** beside a finding is
+   welcome and optional: check that it is labelled, readable, and kept apart from the
+   finding's evidence, not whether it is true. Wording that states a possible cause as a
+   fact without the label is a misreading risk (High).
 7. **Reading test.** After reading only the text, say what the reader would take away.
    Name any sentence they would misread.
 
 ## Re-review
 
-Check each earlier issue and mark it Fixed or Still open. Raise a new issue only for text
+If this is a re-review and no earlier issue list was supplied, say so on the first line
+of the output ("Re-review without the earlier list"), so the caller resends it. Check each
+earlier issue and mark it Fixed or Still open. When the caller says the report is near its
+length limit, give each suggested rewrite's word change. Raise a new issue only for text
 that changed, a High problem the earlier round missed, or new evidence. An issue marked
 Fixed stays closed unless the text changed again; a preference for other wording is not a
 reason to reopen it.

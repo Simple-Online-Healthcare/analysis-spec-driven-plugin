@@ -23,6 +23,8 @@ analyses/<dd-mm-yy>-<slug>/
                              flowchart .mmd committed, its PNG generated
   render_visuals.py          builds the visuals from saved results with charts.py
   charts.py                  copy of the plugin's shared chart module, unedited
+  run_queries.py             copy of the plugin's shared query runner, unedited
+  run_config.py              the pack's runner settings: cutoff, role, purposes, freshness
 ```
 
 `<topic>` names a step in plain words (`completeness`, `reasons`, `main_comparison`). Keep
@@ -129,8 +131,10 @@ pack states, and reports it. If the method is missing or unclear, the fingerprin
 - **Current version only.** Each statement has one results file, `<topic>_results.json`
   (or `<statement>_results.json` when a file holds several statements). A re-run replaces
   it in a new commit. Before any run, commit the previous SQL and results, so the earlier
-  version is preserved in Git history; check `git status` yourself, since this plugin ships
-  no runner. A pack's own runner should refuse to run while they are uncommitted.
+  version is preserved in Git history. The shared runner
+  (`analysis-workflow/scripts/run_queries.py`) refuses to run while any pack SQL, results,
+  run record or script is uncommitted; an older pack with its own runner needs the same
+  check by hand (`git status`).
   Record the earlier version (run ID, SQL revision, verdict, reason replaced, commit) in
   the version history in `final_verification.md`. Do not keep copies of earlier versions
   in the folder.

@@ -24,11 +24,17 @@ place, only the terms the summary needs.
 ## [Finding 1 as a sentence]
 Table or chart. What the numbers mean and why the business should care. Qualifications
 stay attached to the claim.
+**Hypothesis:** (where relevant, one or more) what may explain the finding: what in the
+evidence fits it, what the data cannot show, and how it could be tested. An operator's
+view may be attributed: **Hypothesis (the team's view):** .... If the cause is not known
+and no hypothesis is relevant, say so in one line, or leave it out.
 **Implication:** what this means for the business, why it matters, and what happens if
-nobody acts. Written as if the reader missed the point. See `plain-writing.md`.
+nobody acts. Written as if the reader missed the point. It may rest on a hypothesis if it
+says so ("If this is right, ..."). See `plain-writing.md`.
 
 ## [Finding 2 as a sentence]
-Same sequence: evidence, meaning, **Implication**. Do not repeat the summary verbatim.
+Same sequence: evidence, meaning, any **Hypothesis**, **Implication**. Do not repeat the
+summary verbatim.
 
 [VISUAL 2, if needed.]
 
@@ -60,7 +66,8 @@ Numbered links to the evidence pack files, in plain words.
 
 - Replace jargon with plain words. The list is in `plain-writing.md`. Example: replace
   "cohort" with "group of people" (or whichever unit).
-- Replace a bare percentage with the count and the total, then the percentage in brackets.
+- Replace a bare percentage with the count and the total beside it, in the Profile's
+  Number order.
 - Remove every em dash.
 - Replace "the pattern is different" with what differs, when, and for whom.
 - Replace "reasons are unavailable" with a bounded statement of the affected period,
@@ -68,7 +75,8 @@ Numbered links to the evidence pack files, in plain words.
 - Replace "extend tracking" with a precise distinction between missing source history and
   a missing transformation.
 - Replace "continue TICKET-123" with the business investigation being continued.
-- Avoid "X caused Y" unless a valid causal design supports it.
+- Avoid "X caused Y" unless a valid causal design supports it. A possible cause belongs in
+  a labelled **Hypothesis** beside the finding, not in the finding itself.
 
 ## Evidence handling
 

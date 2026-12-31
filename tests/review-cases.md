@@ -46,10 +46,19 @@ Assume a complete pack and matching fingerprints/cutoff unless a case says other
 | Clean checkout has chart `.data.json` but no PNG or SVG | `render_visuals.py --check` passes; images are generated on demand |
 | Published page link exists only locally | Handover incomplete until authorized branch push and PR-description update |
 | Text contains an em dash | writing-checker High; report cannot pass |
-| Text says "23% cancelled" with no count and total | writing-checker High; suggested rewrite shows the count and total, then the percentage in brackets |
+| Text says "23% cancelled" with no count and total | writing-checker High; suggested rewrite adds the count and total in the Profile's Number order |
+| Profile Number order is "percentage first in summary bullets"; a bullet says "23% (412 of 1,830)" | Passes |
+| Same Profile; a body sentence says "23% (412 of 1,830)" | writing-checker Low at most (order), never High |
+| "flexible" is in the Profile's Known terms and used without definition | Not jargon; not flagged |
 | Text says "412 of 1,830 customers (23%)" | Passes the count rule |
 | A finding's Implication only repeats the finding | writing-checker High |
 | A finding has no Implication | writing-checker High |
+| A finding is followed by "Hypothesis: …" saying what fits it and what the data cannot show | Passes every checker; not a causal claim |
+| The same explanation written as a plain sentence in the finding ("customers left because of the price rise") | report-checker and method-reviewer High: a possible cause stated as fact |
+| A labelled hypothesis contradicts a saved result | report-checker and method-reviewer High |
+| An Implication rests on a hypothesis without saying "If this is right" | report-checker Medium |
+| A main finding has no hypothesis and no relevant one exists | Passes; at most a Low suggestion to say the cause is not known |
+| The report has a standalone "Hypotheses" section, apart from the findings | report-checker Low: move each hypothesis beside the finding it explains |
 | Jargon such as "cohort" appears with no plain wording or bracketed explanation | writing-checker High |
 | A sentence of 34 words, otherwise clear | writing-checker Medium |
 | Correct text with one doubled word | writing-checker Low |

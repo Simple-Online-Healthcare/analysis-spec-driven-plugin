@@ -10,7 +10,8 @@ back? If not, rewrite it.
 
 Jargon is any word or short phrase that only a specialist knows. It is prohibited. Use the
 plain version. If a technical term cannot be avoided, say what it means in brackets the
-first time.
+first time. Terms in the Profile's **Known terms** row are already known to the readers:
+use them without explanation, and keep their definitions in the methodology.
 
 | Instead of | Write |
 |---|---|
@@ -66,7 +67,7 @@ and what the label must not imply.
 If no short label fits without overstating, keep the longer accurate one. Domain terms and
 their labels belong in the domain context file in the analysis repository, not here.
 
-## 3. Counts first, percentages second
+## 3. A count beside every percentage
 
 Always give the real number and the total. A percentage on its own hides how many people
 stand behind it.
@@ -77,7 +78,9 @@ stand behind it.
 | Rate rose by 4 points | `<N1>` of `<total1>` last quarter, `<N2>` of `<total2>` this quarter |
 | Most customers stayed | `<N>` of `<total>` customers stayed |
 
-- Put the percentage in brackets after the count. Never alone.
+- Never a percentage alone. Follow the Profile's **Number order** for which comes first
+  (for example "23% (412 of 1,830)" in a headline, "412 of 1,830 (23%)" in the body);
+  with no row, the count comes first and the percentage follows in brackets.
 - When two groups have different sizes, show both counts so the reader can see the sizes.
 - Charts and tables: label the axis or column with the count, and add the total in the
   title or caption. A total given in a column header or caption need not be repeated in
