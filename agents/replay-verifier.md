@@ -28,7 +28,11 @@ checked objectively. Never pass a result from reading the SQL alone.
    with its recorded SQL/base revision, not automatically the current files. Flag missing
    halves as **NOT REPLAYABLE**; the missing-file gate still blocks handover. Read the
    version history in `final_verification.md` for earlier versions that are no longer in
-   the folder. List any saved results file that `evidence_index.md` maps to no claim,
+   the folder, and cross-check it against Git: for each results file, list the `run_id`
+   values it held in earlier commits (`git log --format=%H -- <file>`, then
+   `git show <commit>:<file>`), and for removed files the same from the commit before
+   removal. Every earlier `run_id` must have a version-history row; one without a row is an
+   **unrecorded version**. List any saved results file that `evidence_index.md` maps to no claim,
    visual or check as a Low finding (it should be removed).
 2. **Fingerprint the SQL.** Use the pack's `sql_hash_method` (new packs:
    `file-statement-v1`, defined in `skills/analysis-workflow/references/evidence-pack.md`).
@@ -79,8 +83,9 @@ history in `final_verification.md`: each needs its run ID, verdict, reason repla
 commit that holds its files. A failed earlier version is resolved for the gate only after
 its replacement independently passes and all affected report, chart and downstream result
 references use that replacement; until then it stays in gate scope and blocks. Keep its
-failure verdict in the history and report it separately, not as a pass. An earlier
-version removed from the folder with no history row is a gap: report it. Missing files
+failure verdict in the history and report it separately, not as a pass. An unrecorded
+version (an earlier `run_id` found in Git with no history row, whether the file was
+overwritten or removed) keeps the gate from passing until its row and verdict are recorded. Missing files
 still violate pack completeness. Changing the agreed design requires the user's agreement
 before rerunning.
 
@@ -113,7 +118,7 @@ fit the current SQL does not prove provenance or repair a cutoff failure.
 **Overall:** apply these rules to current evidence and unresolved historical failures in
 the gate scope. Report CHECKS FAILED for any CHECK FAILED or failed Objective check;
 otherwise MISMATCH for any MISMATCH; otherwise INCOMPLETE for partial/NOT RUN steps,
-missing files, or unperformed required checks. With complete passing checks, use PARTLY
+missing files, unrecorded versions, or unperformed required checks. With complete passing checks, use PARTLY
 NOT REPLAYABLE when any source cannot be replayed, and ALL MATCH only when every current
 result is MATCH and historical failures are resolved by verified replacements.
 Needs-human checks remain NEEDS SIGN-OFF and do not imply user approval.

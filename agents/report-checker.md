@@ -29,8 +29,11 @@ to its owner, not as an issue.
 ## Process
 
 Record the full SHA-256 of the report, of each chart's `.data.json` and of `methodology.md`.
-Chart images are generated and not committed, so their hashes are not stable; render them
-with `render_visuals.py` to look at them.
+Chart images are generated and not committed, so their hashes are not stable. To look at
+them, first run `python3 render_visuals.py --check` and stop with a High issue if it fails:
+rendering rewrites each `.data.json`, so rendering before the check would replace the chart
+evidence under review. Once the check passes, render into a scratch copy of the folder (or
+render in place and confirm with `git status` that no `.data.json` changed).
 
 1. **Executive read. Do this first, before opening any other input.** Read only the
    summary and "What this report supports", with the charts, as a decision maker given
@@ -117,8 +120,9 @@ reason to reopen it.
 
 - **High:** blocking. Over the hard maximum; fewer than `max(1, Profile minimum)` visuals;
   a measured value that is untraced or differs from its cited saved result; a design date
-  not supported by methodology or executed SQL; an ambiguous results version (more than
-  one results file in the folder for the same statement); a ticket ID,
+  not supported by methodology or executed SQL; an ambiguous results version (a claim or
+  visual not mapped to exactly one results file, for example two files for the same
+  statement with neither named in `evidence_index.md`); a ticket ID,
   colleague name, owner or identifier in the body; anonymous record-level entries or
   sensitive free text; a causal claim the evidence cannot support; a label, headline or
   chart title stronger than what was measured; a missing record presented as a confirmed

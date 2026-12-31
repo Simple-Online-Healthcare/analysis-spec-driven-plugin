@@ -26,7 +26,10 @@ Assume a complete pack and matching fingerprints/cutoff unless a case says other
 | Fallback changes NOT REPLAYABLE to CHECK FAILED | Preserve both passing and failing fallback evidence in the report |
 | A failed earlier version has a row in the version history in `final_verification.md` (run ID, verdict, commit); its independently verified replacement in the folder supplies every affected claim, chart and downstream result | Current evidence can pass; report the earlier failure separately as resolved by the replacement |
 | A failed earlier version is in the version history but its replacement is unverified, or an affected chart still uses the earlier file | The earlier failure remains in gate scope and blocks |
-| An earlier version was removed from the folder with no version-history row | Gap reported; history must be recorded before the gate passes |
+| An earlier version was removed from the folder with no version-history row | Unrecorded version found from Git; INCOMPLETE until its row and verdict are recorded |
+| A results file was overwritten at the same path; Git shows an earlier `run_id` with no version-history row | Unrecorded version; INCOMPLETE until recorded, even if the replacement matches |
+| Saved results changed after chart review; publishing would render first | Run `render_visuals.py --check` first; it fails; stop publishing |
+| Older pack keeps a dated rerun beside the original; `evidence_index.md` maps each claim to one named file | Not an ambiguous results version |
 | Historical JSON lacks SQL revision; `final_verification.md` maps it to a commit whose hash matches | Use the mapping without rewriting the original JSON |
 | An older pack holds results with a hyphenated date, such as `topic_results_2026-11-17.json` | Include them in inventory and verify against their recorded SQL revision |
 | Report's period is in methodology, not result rows | Design date is traced, not High |

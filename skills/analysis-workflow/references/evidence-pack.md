@@ -128,8 +128,9 @@ pack states, and reports it. If the method is missing or unclear, the fingerprin
 - Query text, hashes and joins stay in the pack. The report links to them in plain terms.
 - **Current version only.** Each statement has one results file, `<topic>_results.json`
   (or `<statement>_results.json` when a file holds several statements). A re-run replaces
-  it in a new commit. Before any run, the previous SQL and results must be committed, so
-  the earlier version is preserved in Git history; the runner refuses to run otherwise.
+  it in a new commit. Before any run, commit the previous SQL and results, so the earlier
+  version is preserved in Git history; check `git status` yourself, since this plugin ships
+  no runner. A pack's own runner should refuse to run while they are uncommitted.
   Record the earlier version (run ID, SQL revision, verdict, reason replaced, commit) in
   the version history in `final_verification.md`. Do not keep copies of earlier versions
   in the folder.
@@ -144,10 +145,13 @@ pack states, and reports it. If the method is missing or unclear, the fingerprin
   `<topic>_results_<yyyymmddThhmmssZ>_<run_id>.json`) kept under the earlier rule. Read
   them as they are, pairing each with `<topic>.sql` and any base at its recorded revision;
   do not check old results against new SQL. To bring an older pack to this rule, in one
-  commit: remove earlier versions and uncited results, rename the current files to the
-  stable names without changing their contents, and record in `final_verification.md` the
-  old-to-new names, each file's SHA-256 (unchanged) and the commit that still holds the
-  removed files.
+  commit: remove earlier versions and uncited results; rename the current files to the
+  stable names without changing their contents; update every reference to the old names
+  (`evidence_index.md` mappings, `render_visuals.py` and any figures script); re-render the
+  charts so each `.data.json` names the renamed sources (plotted values unchanged), then run
+  `--check`; record in `final_verification.md` the old-to-new names, each results file's
+  SHA-256 (unchanged) and the commit that still holds the removed files; and record the new
+  `.data.json` hashes in the review record.
 
 ## Sizing
 

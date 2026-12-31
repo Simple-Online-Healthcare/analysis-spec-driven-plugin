@@ -115,8 +115,15 @@ class PluginContractTests(unittest.TestCase):
                      "AGENTS.example.md"):
             with self.subTest(file=path):
                 self.assertIn("`.data.json`", text(path))
-        self.assertIn("Render the charts fresh",
-                      text("skills/report-writing/references/confluence-publish.md"))
+        publishing = text("skills/report-writing/references/confluence-publish.md")
+        for route in (publishing.split("## Route B", 1)[0], publishing.split("## Route B", 1)[1]):
+            # The committed data is checked before rendering rewrites it.
+            self.assertLess(route.index("render_visuals.py --check"),
+                            route.index("(`python3 render_visuals.py`)"))
+        checker = text("agents/report-checker.md")
+        self.assertLess(checker.index("render_visuals.py --check"),
+                        checker.index("render into a scratch copy"))
+        self.assertIn("unrecorded version", text("agents/replay-verifier.md"))
 
     def test_no_em_dash_anywhere(self):
         dash = "\u2014"
