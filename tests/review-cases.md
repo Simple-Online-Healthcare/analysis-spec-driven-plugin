@@ -39,7 +39,8 @@ Assume a complete pack and matching fingerprints/cutoff unless a case says other
 | Profile minimum is two and report has one visual | High |
 | Report contains anonymous record-level entries or sensitive free text | High; no PASS; give location and redacted excerpt without reproducing private content |
 | User requests replacement of a failed results file | Commit first, then replace the file in a new commit and add a version-history row with the earlier commit and verdict; no copy kept in the folder |
-| A run is attempted while the previous results file has uncommitted changes | Runner refuses; commit first so the earlier version is preserved in Git |
+| A run is attempted while the previous results file has uncommitted changes | The person checks `git status` and commits first, so the earlier version is preserved in Git; automatic refusal is expected only when the pack's runner has that guard |
+| The pack is a shallow clone when checking for unrecorded versions | Fetch full history first; if that fails, the history check is not done and the result is INCOMPLETE |
 | A saved results file is cited by no claim, visual or check | Replay-verifier Low; remove it and add a line under "Queries run but not kept" |
 | An exploratory query informed the design but no claim cites it | Not saved; one line under "Queries run but not kept" in `methodology.md` |
 | Clean checkout has chart `.data.json` but no PNG or SVG | `render_visuals.py --check` passes; images are generated on demand |

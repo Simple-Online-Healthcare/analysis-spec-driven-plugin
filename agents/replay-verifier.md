@@ -28,7 +28,10 @@ checked objectively. Never pass a result from reading the SQL alone.
    with its recorded SQL/base revision, not automatically the current files. Flag missing
    halves as **NOT REPLAYABLE**; the missing-file gate still blocks handover. Read the
    version history in `final_verification.md` for earlier versions that are no longer in
-   the folder, and cross-check it against Git: for each results file, list the `run_id`
+   the folder, and cross-check it against Git. First run `git rev-parse --is-shallow-repository`;
+   if it prints `true`, fetch the full history (`git fetch --unshallow`) or, if that is not
+   possible, report the history check as not done and the overall result as INCOMPLETE, since
+   a shallow log stops early and can hide earlier versions. Then, for each results file, list the `run_id`
    values it held in earlier commits (`git log --format=%H -- <file>`, then
    `git show <commit>:<file>`), and for removed files the same from the commit before
    removal. Every earlier `run_id` must have a version-history row; one without a row is an
