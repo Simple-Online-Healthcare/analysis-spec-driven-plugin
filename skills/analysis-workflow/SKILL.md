@@ -186,7 +186,8 @@ Before each run, check every query against method rules §12 ("Before running").
   warns when a result has no final `ORDER BY`.
 - To add or change some statements, run only those topics
   (`python <folder>/run_queries.py <topic> ...`); results that did not change keep their
-  version. Record each run in the version history.
+  version. Record each run in the version history. If `study_base.sql` changed, run every
+  topic instead: the runner refuses a partial run until the pack has one base.
 - Save each result to `<topic>_results.json`: aggregates only, with schema, row counts,
   query ID, SHA-256 of the SQL body, and the cutoff. No personal or record-level data. A
   re-run replaces the file in a new commit (the earlier version stays in Git history and

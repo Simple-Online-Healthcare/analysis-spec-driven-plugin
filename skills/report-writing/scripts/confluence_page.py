@@ -6,7 +6,9 @@ from --email or ATLASSIAN_EMAIL; base URL from --base or CONFLUENCE_BASE_URL, en
     python3 confluence_page.py to-storage report.md page.xhtml \
         [--image visuals/chart.png=study-chart-1-v2.png ...] [--sources "<html>"]
     python3 confluence_page.py comments --page <id>           # inline and footer comments
-    python3 confluence_page.py diff --page <id> --markdown report.md   # exit 1 on differences
+    python3 confluence_page.py diff --page <id> --markdown report.md [--sources "<html>"]
+                                                               # exit 1 on differences
+    python3 confluence_page.py update --page <id> --storage page.xhtml  # REST, storage format
     python3 confluence_page.py reply --comment <id> --text "..."       # inline-comment reply
 
 `to-storage` writes the Confluence storage format for the report body (the "# " title
@@ -25,6 +27,7 @@ import os
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -33,8 +36,9 @@ from pathlib import Path
 
 def inline(text):
     text = html.escape(text, quote=False)
+    # The text is escaped once above ("&" is already "&amp;"); escape only quotes again.
     text = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)",
-                  lambda m: f'<a href="{html.escape(m.group(2))}">{m.group(1)}</a>', text)
+                  lambda m: f'<a href="{m.group(2).replace(chr(34), "&quot;")}">{m.group(1)}</a>', text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<em>\1</em>", text)
     return re.sub(r"`(.+?)`", r"<code>\1</code>", text)
@@ -127,8 +131,8 @@ def storage_text_lines(storage):
     return [re.sub(r"\s+", " ", html.unescape(line)).strip() for line in s.split("\n") if line.strip()]
 
 
-def markdown_text_lines(markdown, images=None):
-    _, storage = md_to_storage(markdown, images)
+def markdown_text_lines(markdown, images=None, sources=None):
+    _, storage = md_to_storage(markdown, images, sources)
     return storage_text_lines(storage)
 
 
@@ -158,8 +162,21 @@ def comment_rows(comments, storage):
 
 # Network
 
+class ConfluenceError(Exception):
+    """An HTTP error from Confluence, with its status and the start of its message."""
+
+    def __init__(self, code, message):
+        super().__init__(f"Confluence returned {code}: {message}")
+        self.code = code
+
+
 class Confluence:
+    TIMEOUT = 30
+
     def __init__(self, base, email, token):
+        # The token goes in a header, so only send it over HTTPS.
+        if not base.startswith("https://"):
+            raise SystemExit("The Confluence base URL must start with https://")
         self.base = base.rstrip("/")
         self.auth = "Basic " + base64.b64encode(f"{email}:{token}".encode()).decode()
 
@@ -169,23 +186,47 @@ class Confluence:
         if data is not None:
             headers["Content-Type"] = "application/json"
         req = urllib.request.Request(self.base + path, data=data, method=method, headers=headers)
-        with urllib.request.urlopen(req) as response:
-            return json.loads(response.read() or b"{}")
+        try:
+            with urllib.request.urlopen(req, timeout=self.TIMEOUT) as response:  # noqa: S310 (https checked above)
+                return json.loads(response.read() or b"{}")
+        except urllib.error.HTTPError as error:
+            raise ConfluenceError(error.code, error.read().decode("utf-8", "replace")[:300]) from error
+
+    def page(self, page):
+        # A draft is returned when one exists; the published page only when there is no draft.
+        try:
+            return self.call("GET", f"/api/v2/pages/{page}?get-draft=true&body-format=storage")
+        except ConfluenceError as error:
+            if error.code != 404:
+                raise
+            return self.call("GET", f"/api/v2/pages/{page}?body-format=storage")
 
     def page_storage(self, page):
-        # A draft is returned when one exists; a published page otherwise.
-        try:
-            data = self.call("GET", f"/api/v2/pages/{page}?get-draft=true&body-format=storage")
-        except urllib.error.HTTPError:
-            data = self.call("GET", f"/api/v2/pages/{page}?body-format=storage")
-        return data["body"]["storage"]["value"]
+        return self.page(page)["body"]["storage"]["value"]
 
     def comments(self, page):
         found = []
         for kind in ("inline-comments", "footer-comments"):
-            data = self.call("GET", f"/api/v2/pages/{page}/{kind}?body-format=storage&limit=100")
-            found += [dict(c, kind=kind) for c in data.get("results", [])]
+            path = f"/api/v2/pages/{page}/{kind}?body-format=storage&limit=100"
+            while path:
+                data = self.call("GET", path)
+                found += [dict(c, kind=kind) for c in data.get("results", [])]
+                # The next link starts with /wiki, which the base already ends with: use its cursor.
+                nxt = (data.get("_links") or {}).get("next")
+                cursor = urllib.parse.parse_qs(urllib.parse.urlparse(nxt).query).get("cursor") if nxt else None
+                path = f"/api/v2/pages/{page}/{kind}?body-format=storage&limit=100&cursor={urllib.parse.quote(cursor[0])}" if cursor else None
         return found
+
+    def update(self, page, storage, message=""):
+        """Replace the body, keeping title, space, parent and status. A draft stays version 1."""
+        current = self.page(page)
+        status = current.get("status", "current")
+        version = 1 if status == "draft" else current["version"]["number"] + 1
+        body = {"id": str(page), "status": status, "title": current["title"],
+                "spaceId": current["spaceId"], "parentId": current.get("parentId"),
+                "body": {"representation": "storage", "value": storage},
+                "version": {"number": version, "message": message}}
+        return self.call("PUT", f"/api/v2/pages/{page}", body)
 
     def reply(self, comment, text):
         body = "".join(f"<p>{html.escape(p)}</p>" for p in text.split("\n\n"))
@@ -222,6 +263,11 @@ def main(argv=None):
     compare.add_argument("--page", required=True)
     compare.add_argument("--markdown", required=True)
     compare.add_argument("--image", action="append")
+    compare.add_argument("--sources", help="the same storage HTML passed to to-storage")
+    change = sub.add_parser("update")
+    change.add_argument("--page", required=True)
+    change.add_argument("--storage", required=True, help="storage-format body from to-storage")
+    change.add_argument("--message", default="")
     answer = sub.add_parser("reply")
     answer.add_argument("--comment", required=True)
     answer.add_argument("--text", required=True)
@@ -234,6 +280,13 @@ def main(argv=None):
         print(title)
         return 0
     api = client(args)
+    try:
+        return run_network(args, api)
+    except ConfluenceError as error:
+        sys.exit(str(error))
+
+
+def run_network(args, api):
     if args.command == "comments":
         storage = api.page_storage(args.page)
         for row in comment_rows(api.comments(args.page), storage):
@@ -241,10 +294,15 @@ def main(argv=None):
         return 0
     if args.command == "diff":
         page = storage_text_lines(api.page_storage(args.page))
-        report = markdown_text_lines(Path(args.markdown).read_text(encoding="utf-8"), parse_images(args.image))
+        report = markdown_text_lines(Path(args.markdown).read_text(encoding="utf-8"),
+                                     parse_images(args.image), args.sources)
         lines = text_diff(page, report)
         print("\n".join(lines) if lines else "No differences: the report matches the page.")
         return 1 if lines else 0
+    if args.command == "update":
+        result = api.update(args.page, Path(args.storage).read_text(encoding="utf-8"), args.message)
+        print(f"updated page {args.page}, version {result.get('version', {}).get('number')}")
+        return 0
     if args.command == "reply":
         print(api.reply(args.comment, args.text).get("id"))
         return 0

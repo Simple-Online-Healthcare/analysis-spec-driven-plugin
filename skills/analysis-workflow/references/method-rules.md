@@ -180,9 +180,13 @@ was missed.
   measure used where one can be built.
 - **Rows come back in one order.** Every saved result ends with a full `ORDER BY` whose last
   key is unique for the row, so tied rows cannot swap order between runs.
-- **Dates of real-world events are measured.** The start and end of an offer, a launch or an
-  outage come from activity by day (for example orders per day), saved as a query and cited,
-  not from a single field such as the latest date a record was seen.
+- **Dates of real-world events are checked against the data.** The start and end of an
+  offer, a launch or an outage come from an authoritative record of the event where one
+  exists (a configuration, a schedule, a change log), cited in `methodology.md`. Check them
+  against activity by day (for example orders per day), saved as a query. Where no record
+  exists, use the activity and say what it cannot show: an offer can be live before its
+  first order and after its last. Never take the dates from a single field such as the
+  latest date a record was seen.
 - **Compared groups cover the same dates.** Where one group exists only in part of the
   period (for example joiners during an offer), compare it with the others over the same
   dates as well, or state the difference beside the comparison.
@@ -191,3 +195,5 @@ was missed.
   value.
 - **Re-run only what changed.** When new statements are added, run those (with the base)
   rather than every topic, so results that did not change are not disturbed by live data.
+  The exception is a change to `study_base.sql`: then every topic that uses it is re-run,
+  so the pack has one base (evidence pack, "One base per pack").

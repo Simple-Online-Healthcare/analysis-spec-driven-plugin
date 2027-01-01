@@ -155,7 +155,8 @@ Keep the claim inside what the evidence shows (`AGENTS.md` §7). Say "this sugge
 
 ## 8. Before you hand text over
 
-- No jargon left, or each remaining term explained in brackets.
+- No jargon left, or each remaining term explained in brackets (terms in the Profile's
+  **Known terms** need no explanation).
 - Each defined term has one label, used the same way everywhere.
 - Every finding has an Implication that stands on its own.
 - Every percentage has its count and total beside it.

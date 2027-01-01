@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+from unittest import mock
 from pathlib import Path
 import shutil
 import subprocess
@@ -109,6 +110,11 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(warnings, [])
         _, warnings = self.runner.static_problems("x", "create temporary table s as select 1")
         self.assertEqual(warnings, [])
+        # An apostrophe in an intent comment must not hide the SQL after it.
+        errors, warnings = self.runner.static_problems(
+            "x", "-- Customers' first order, don't count refunds\nselect a from t\nwhere d < current_date\norder by a")
+        self.assertTrue(errors)
+        self.assertEqual(warnings, [])
 
     def test_preflight_refuses_a_query_that_reads_now(self):
         (self.pack / "bad.sql").write_text("-- statement: bad\nselect 1 as a from t where d < current_timestamp() order by a;\n")
@@ -133,17 +139,23 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(len(self.runner.committed_revision(self.pack)), 40)
 
     @unittest.skipUnless(HAVE_GIT, "git not installed")
-    def test_guard_ignores_an_inherited_git_dir(self):
+    def test_guard_ignores_inherited_git_location_variables(self):
         self.commit_all()
-        old = os.environ.get("GIT_DIR")
-        os.environ["GIT_DIR"] = "/nonexistent"
-        try:
+        bad = {name: "/nonexistent" for name in self.runner.GIT_LOCATION_VARS}
+        with mock.patch.dict(os.environ, bad):
             self.assertEqual(len(self.runner.committed_revision(self.pack)), 40)
-        finally:
-            if old is None:
-                del os.environ["GIT_DIR"]
-            else:
-                os.environ["GIT_DIR"] = old
+
+    def test_git_failure_is_a_readable_error(self):
+        # Not a Git repository: a RunError with Git's message, not a traceback.
+        env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(Path(self.tmp.name).resolve().parent))
+        with mock.patch.object(self.runner, "git_env", return_value=env), \
+                self.assertRaises(self.runner.RunError) as caught:
+            self.runner.committed_revision(self.pack)
+        self.assertIn("failed", str(caught.exception))
+        with mock.patch.object(self.runner.subprocess, "run", side_effect=FileNotFoundError), \
+                self.assertRaises(self.runner.RunError) as caught:
+            self.runner.git(self.pack, "status")
+        self.assertIn("git not found", str(caught.exception))
 
     def run_pack(self, wanted=()):
         config = self.runner.load_config(self.pack)
@@ -169,6 +181,29 @@ class RunnerTests(unittest.TestCase):
         self.run_pack()
         self.run_pack()
         self.assertEqual(sorted(p.name for p in self.pack.glob("counts_results*.json")), ["counts_results.json"])
+
+    def test_failed_run_writes_nothing(self):
+        config = self.runner.load_config(self.pack)
+        cur = FakeCursor()
+        original = cur.execute
+
+        def fail_on_freshness_after(sql):
+            original(sql)
+            if sql.startswith("select max") and any("select grp" in q for q in cur.executed):
+                raise RuntimeError("warehouse went away")
+
+        cur.execute = fail_on_freshness_after
+        with self.assertRaises(RuntimeError):
+            self.runner.Runner(self.pack, config, cur, "abc123").run()
+        self.assertEqual(list(self.pack.glob("*.json")), [])
+
+    def test_partial_run_refused_when_the_base_changed(self):
+        self.run_pack()
+        (self.pack / "study_base.sql").write_text(BASE.replace("1 as id", "2 as id"))
+        with self.assertRaises(self.runner.RunError) as caught:
+            self.runner.preflight(self.pack, ["counts"])
+        self.assertIn("counts_results.json", str(caught.exception))
+        self.assertEqual(self.runner.preflight(self.pack, []), [])
 
     def test_partial_run_names_its_base_record(self):
         self.run_pack(["counts"])

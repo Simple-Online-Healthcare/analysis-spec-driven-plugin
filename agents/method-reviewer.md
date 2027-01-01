@@ -67,8 +67,9 @@ evidence and decide whether it holds.
 13. **Before running.** Each item in method rules §12 holds for every saved query: event
    reads end at the cutoff; values read at run time are declared; every result has a full
    `ORDER BY` ending on a unique key; dates of real-world events (an offer period, a
-   launch) are measured from activity by day and cited, so check each design date against
-   the data; compared groups cover the same dates or the difference is stated; a trend claim
+   launch) come from a cited record of the event where one exists, are checked against
+   activity by day, and state what the activity cannot show, so check each design date
+   against the data; compared groups cover the same dates or the difference is stated; a trend claim
    rests on a saved series. A missing end bound or an event date that the data contradicts
    is High.
 

@@ -79,6 +79,73 @@ class ConfluencePageTests(unittest.TestCase):
         self.assertEqual(rows[0]["comment"], "Lead with the rate & quantify")
         self.assertEqual(rows[1]["anchor"], "")
 
+    def test_link_with_query_string_is_escaped_once(self):
+        _, body = self.cp.md_to_storage("See [the board](https://x.y/z?a=1&b=2) now.")
+        self.assertIn('href="https://x.y/z?a=1&amp;b=2"', body)
+        self.assertNotIn("&amp;amp;", body)
+
+    def test_diff_accounts_for_sources(self):
+        sources = "<h2>Sources</h2><p>Pack folder.</p>"
+        _, page = self.cp.md_to_storage(REPORT, sources=sources)
+        report = self.cp.markdown_text_lines(REPORT, sources=sources)
+        self.assertEqual(self.cp.text_diff(self.cp.storage_text_lines(page), report), [])
+        self.assertNotEqual(self.cp.text_diff(self.cp.storage_text_lines(page), self.cp.markdown_text_lines(REPORT)), [])
+
+    def api(self, responses):
+        """A client whose call() answers from a list: a dict, or an int status to raise."""
+        api = self.cp.Confluence("https://x.y/wiki", "a@b", "t")
+        calls = []
+
+        def call(method, path, body=None):
+            calls.append((method, path, body))
+            answer = responses.pop(0)
+            if isinstance(answer, int):
+                raise self.cp.ConfluenceError(answer, "message")
+            return answer
+
+        api.call = call
+        return api, calls
+
+    def test_draft_missing_falls_back_but_other_errors_raise(self):
+        page = {"body": {"storage": {"value": "<p>published</p>"}}}
+        api, calls = self.api([404, page])
+        self.assertEqual(api.page_storage("1"), "<p>published</p>")
+        self.assertIn("get-draft=true", calls[0][1])
+        self.assertNotIn("get-draft", calls[1][1])
+        for status in (429, 500, 403):
+            with self.subTest(status=status):
+                api, calls = self.api([status, page])
+                with self.assertRaises(self.cp.ConfluenceError):
+                    api.page_storage("1")
+                self.assertEqual(len(calls), 1)
+        api, calls = self.api([{"body": {"storage": {"value": "<p>draft</p>"}}}])
+        self.assertEqual(api.page_storage("1"), "<p>draft</p>")
+
+    def test_comments_follow_the_next_link(self):
+        first = {"results": [{"id": "1"}], "_links": {"next": "/wiki/api/v2/pages/9/inline-comments?cursor=abc%3D&limit=100"}}
+        second = {"results": [{"id": "2"}], "_links": {}}
+        footer = {"results": [{"id": "3"}]}
+        api, calls = self.api([first, second, footer])
+        self.assertEqual([c["id"] for c in api.comments("9")], ["1", "2", "3"])
+        self.assertIn("cursor=abc%3D", calls[1][1])
+        self.assertTrue(calls[1][1].startswith("/api/v2/pages/9/inline-comments"))
+
+    def test_update_keeps_the_page_and_draft_version(self):
+        draft = {"status": "draft", "title": "T", "spaceId": "s", "parentId": "p", "version": {"number": 1}}
+        api, calls = self.api([draft, {"version": {"number": 1}}])
+        api.update("9", "<p>x</p>")
+        body = calls[-1][2]
+        self.assertEqual((calls[-1][0], body["version"]["number"], body["status"]), ("PUT", 1, "draft"))
+        self.assertEqual(body["body"], {"representation": "storage", "value": "<p>x</p>"})
+        published = dict(draft, status="current", version={"number": 4})
+        api, calls = self.api([published, {}])
+        api.update("9", "<p>x</p>")
+        self.assertEqual(calls[-1][2]["version"]["number"], 5)
+
+    def test_base_url_must_be_https(self):
+        with self.assertRaises(SystemExit):
+            self.cp.Confluence("http://x.y/wiki", "a@b", "t")
+
     def test_no_token_means_no_network_command(self):
         env = {k: v for k, v in os.environ.items() if k != "ATLASSIAN_API_TOKEN"}
         with mock.patch.dict(os.environ, env, clear=True), self.assertRaises(SystemExit):

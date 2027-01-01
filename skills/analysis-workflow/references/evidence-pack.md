@@ -25,6 +25,8 @@ analyses/<dd-mm-yy>-<slug>/
   charts.py                  copy of the plugin's shared chart module, unedited
   run_queries.py             copy of the plugin's shared query runner, unedited
   run_config.py              the pack's runner settings: cutoff, role, purposes, freshness
+  study_base_run*.json       written by the runner: base statements, hashes, scratch row counts
+  source_freshness_after_run*.json   written by the runner: freshness re-read after the run
 ```
 
 `<topic>` names a step in plain words (`completeness`, `reasons`, `main_comparison`). Keep
@@ -140,7 +142,13 @@ pack states, and reports it. If the method is missing or unclear, the fingerprin
   in the folder.
 - **Cited only.** Keep a statement and its results only if a report claim, a visual or a
   verification check cites it. Exploratory, inconclusive or dropped queries are not
-  saved; list them under "Queries run but not kept" in `methodology.md`.
+  saved; list them under "Queries run but not kept" in `methodology.md`. The runner's own
+  records (`study_base_run*.json`, `source_freshness_after_run*.json`) are provenance, not
+  results: they need no citation, stay with the results they belong to, and are committed
+  with them.
+- **One base per pack.** Every result built on `study_base.sql` uses the same version of
+  it. When the base changes, re-run every topic; the shared runner refuses a partial run
+  until then.
 - Do not commit: record-level extracts, screenshots of dashboards with real data, working
   notes, tokens, temporary scratch exports, uncited results, or generated chart images
   (PNG, SVG).

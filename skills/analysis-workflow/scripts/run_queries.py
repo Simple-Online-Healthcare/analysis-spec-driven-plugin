@@ -20,8 +20,9 @@ What it does, so each pack does not have to:
 - refuses SQL that reads the current date or time, and warns when a result has no final
   ORDER BY (method rules section 12, "Before running");
 - writes one current file per statement, <statement>_results.json, replacing the earlier
-  one; a run of only some topics names its base record after them
-  (study_base_run_<topic>.json) so the full run's record stays;
+  one, and only once every statement has run (a failed run writes nothing); a run of only some topics names its base record after them
+  (study_base_run_<topic>.json) so the full run's record stays, and is refused once
+  study_base.sql has changed (every topic must then run, so the pack has one base);
 - records source freshness before and after the run.
 
 Results hold aggregates only. Record each earlier version in the version history in
@@ -107,11 +108,13 @@ def sha256(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+# One pass, so an apostrophe inside a comment ("don't") cannot open a string literal.
+TOKENS = re.compile(r"--[^\n]*|/\*.*?\*/|'(?:[^']|'')*'", re.S)
+
+
 def strip_comments(text):
     """SQL without -- comments, block comments or string literals, for the static checks."""
-    text = re.sub(r"'(?:[^']|'')*'", "''", text)
-    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
-    return re.sub(r"--[^\n]*", " ", text)
+    return TOKENS.sub(lambda m: "''" if m.group(0).startswith("'") else " ", text)
 
 
 def has_final_order_by(code):
@@ -135,25 +138,40 @@ def static_problems(sid, text):
     return errors, warnings
 
 
+# Variables that point Git at another repository, index or object store. A hook or
+# wrapper shell can set them; the guard must answer for the pack's own repository.
+GIT_LOCATION_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+                     "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX",
+                     "GIT_NAMESPACE", "GIT_CEILING_DIRECTORIES")
+
+
 def git_env():
-    """Git must find the pack's repository from its folder, not an inherited GIT_DIR."""
-    return {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE")}
+    """Git must find the pack's repository from its folder, not from inherited variables."""
+    return {k: v for k, v in os.environ.items() if k not in GIT_LOCATION_VARS}
+
+
+def git(here, *args):
+    try:
+        return subprocess.run(
+            ["git", *args], cwd=here, env=git_env(), capture_output=True, text=True, check=True
+        ).stdout.strip()
+    except FileNotFoundError as error:
+        raise RunError("git not found: install Git, then run again") from error
+    except subprocess.CalledProcessError as error:
+        message = (error.stderr or error.stdout or "").strip()
+        raise RunError(f"git {' '.join(args)} failed in {here}: {message}") from error
 
 
 def committed_revision(here):
     """The commit holding the pack as it is about to run. Refuses if anything is uncommitted."""
-    def git(*args):
-        return subprocess.run(
-            ["git", *args], cwd=here, env=git_env(), capture_output=True, text=True, check=True
-        ).stdout.strip()
 
-    dirty = git("status", "--porcelain", "--untracked-files=all", "--", *GUARDED)
+    dirty = git(here, "status", "--porcelain", "--untracked-files=all", "--", *GUARDED)
     if dirty:
         raise RunError(
             "Commit the pack's SQL, results and scripts before running, so results name the "
             f"commit of their SQL and earlier results stay in Git history:\n{dirty}"
         )
-    return git("rev-parse", "HEAD")
+    return git(here, "rev-parse", "HEAD")
 
 
 def record_suffix(wanted):
@@ -181,10 +199,32 @@ def topic_files(here, wanted):
     return [p for p in files if not wanted or p.stem in wanted]
 
 
+def stale_base_results(here, wanted):
+    """Results of topics not in this partial run that were built on a different base."""
+    base = Path(here) / "study_base.sql"
+    if not wanted or not base.exists():
+        return []
+    current = hashlib.sha256(base.read_bytes()).hexdigest()
+    stale = []
+    for path in sorted(Path(here).glob("*_results.json")):
+        try:
+            recorded = json.loads(path.read_text(encoding="utf-8")).get("base_sha256")
+        except (ValueError, OSError):
+            continue
+        if recorded and recorded != current:
+            stale.append(path.name)
+    return stale
+
+
 def preflight(here, wanted):
     """Every check that can run without the warehouse. Returns the warnings."""
     base = Path(here) / "study_base.sql"
     errors, warnings = [], []
+    stale = stale_base_results(here, wanted)
+    if stale:
+        # A partial run would leave these on the old base, and the pack would mix two bases.
+        raise RunError("study_base.sql has changed since these results were made, so run every "
+                       "topic (no arguments), not only some:\n" + "\n".join(stale))
     for path in ([base] if base.exists() else []) + topic_files(here, wanted):
         for sid, text in statements(path):
             e, w = static_problems(sid, text)
@@ -204,16 +244,23 @@ class Runner:
         self.wanted = set(wanted)
         self.run_id = run_id or str(uuid.uuid4())
         self.suffix = record_suffix(self.wanted)
+        self.pending = {}
 
     @staticmethod
     def now():
         return datetime.datetime.now(datetime.UTC).isoformat()
 
     def save(self, stem, out):
-        # Replaces the current file; the earlier version is committed (checked before the run).
+        # Held until every statement has run, so a failed run writes nothing and the next
+        # run is not blocked by a half-written result set.
         path = self.here / f"{stem}.json"
-        path.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+        self.pending[path] = json.dumps(out, indent=1) + "\n"
         return path
+
+    def flush(self):
+        for path, content in self.pending.items():
+            path.write_text(content, encoding="utf-8")
+        self.pending = {}
 
     def freshness(self):
         out = {"checked_at_utc": self.now(), "latest": {}}
@@ -285,6 +332,9 @@ class Runner:
         self.save(f"source_freshness_after_run{self.suffix}",
                   {"run_id": self.run_id, "sql_revision": self.revision,
                    "source_freshness": self.freshness()})
+        written = len(self.pending)
+        self.flush()
+        print(f"wrote {written} files; commit them")
 
 
 def main(argv=None):

@@ -44,7 +44,10 @@ checked objectively. Never pass a result from reading the SQL alone.
    unclear, report the fingerprint as **CANNOT BE CHECKED**. Never invent normalisation
    rules. For each step that uses a shared base, hash its recorded version of
    `study_base.sql` as raw bytes and compare with `base_sha256`. A difference fails
-   every dependent step, even if its topic hash matches. If the base or its recorded
+   every dependent step, even if its topic hash matches. All results in the folder that use
+   a base must record the same `base_sha256`: results on two versions of the base are
+   **CHECK FAILED** for the older ones (name them), since the report would mix two
+   definitions (evidence pack, "One base per pack"). If the base or its recorded
    hash is missing, report **CANNOT BE CHECKED**; if no base is used, report **NOT USED**.
 3. **Check the cutoff.** Confirm every query applies the recorded cutoff with the stated
    inclusivity and timezone. Flag any query that reads "now" or has no upper time bound.

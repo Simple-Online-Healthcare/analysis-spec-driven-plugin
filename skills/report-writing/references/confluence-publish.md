@@ -135,18 +135,26 @@ themselves. `scripts/confluence_page.py` covers each step; run it through
    and Run like any other change). A presentation comment can be applied directly.
 3. **Make the change in the report**, then the rest of the workflow: verify any new
    result, and recheck in proportion (`analysis-workflow/SKILL.md`, Review).
-4. **Update the page.** `confluence_page.py to-storage <report> <out> --image <path>=<name>`
-   builds the body. Upload changed images under new filenames before the update (a body
-   that points at a missing attachment shows "Preview unavailable"). A draft accepts only
-   version 1 on update; a published page takes the next version number. Replacing the
-   body detaches comment anchors from their text, so say so in the replies.
+4. **Update the page.** First run `confluence_page.py diff --page <id> --markdown
+   <report>` (with the same `--sources` used to build the page). If it shows changes made
+   on the page since the last update, follow step 6 before going on, or they are lost.
+   Then `confluence_page.py to-storage <report> <out> --image <path>=<name>` builds the
+   body in **storage format** (`<ac:image>`, `<ri:attachment>`). Storage format is not what
+   the Atlassian MCP's update tool takes (it takes its own HTML or markdown; see
+   `getContentFormatGuide`), so send it with `confluence_page.py update --page <id>
+   --storage <out>`, which uses the REST API (`PUT /api/v2/pages/<id>` with
+   `body.representation` `storage`) and keeps the page's title, space, parent and status.
+   Upload changed images under new filenames before the update (a body that points at a
+   missing attachment shows "Preview unavailable"). A draft accepts only version 1 on
+   update; a published page takes the next version number.
+   Replacing the body detaches comment anchors from their text, so say so in the replies.
 5. **Reply under each comment** with what changed (`confluence_page.py reply --comment <id>
    --text "..."`). Do not resolve the operator's comments for them unless asked.
 6. **When the operator edits the page,** copy the edits back before anything else touches
    the report: fetch the page, apply the changes to the report word for word, then run
-   `confluence_page.py diff --page <id> --markdown <report>` until it reports no
-   differences. Recheck the edited text in proportion; an operator's edit is reviewed like
-   any other.
+   `confluence_page.py diff --page <id> --markdown <report>` (with the same `--sources`)
+   until it reports no differences. Recheck the edited text in proportion; an operator's
+   edit is reviewed like any other.
 
 ## After publishing
 

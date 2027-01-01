@@ -267,7 +267,8 @@ class PluginContractTests(unittest.TestCase):
         publishing = text("skills/report-writing/references/confluence-publish.md")
         loop = publishing.split("## Review on Confluence", 1)[1].split("## After publishing", 1)[0]
         for step in ("Read the comments", "Answer in chat first", "Reply under each comment",
-                     "When the operator edits the page", "no\n   differences", "version 1"):
+                     "When the operator edits the page", "no differences", "version 1",
+                     "First run `confluence_page.py diff", "confluence_page.py update"):
             self.assertIn(step, loop)
         self.assertTrue((ROOT / "skills/report-writing/scripts/confluence_page.py").is_file())
 
@@ -296,7 +297,8 @@ class PluginContractTests(unittest.TestCase):
         method = text("skills/analysis-workflow/references/method-rules.md")
         section = method.split("## 12. Before running", 1)[1]
         for item in ("ends at the cutoff", "run time are declared", "`ORDER BY`",
-                     "activity by day", "same dates", "series over time", "only what changed"):
+                     "activity by day", "authoritative record", "same dates", "series over time",
+                     "only what changed", "every topic that uses it"):
             self.assertIn(item, section)
         self.assertIn("**Before running.**", text("agents/method-reviewer.md"))
         self.assertIn("method rules §12", text("skills/analysis-workflow/SKILL.md"))
