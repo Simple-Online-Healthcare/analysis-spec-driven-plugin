@@ -63,6 +63,10 @@ Run each and read the result. Do not install anything without asking.
 | Node | `node --version` (22.13 or later: the mermaid CLI needs it), then `npx --version` | flowcharts | Needed whenever a report needs a flowchart (there is no hand-drawn fallback). Ask the person to install or update Node, then re-run this step |
 | Google Chrome, or Puppeteer's `chrome-headless-shell` | macOS: `test -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`; elsewhere, check Chrome opens. If Chrome is absent, `npx -y puppeteer browsers list` passes when it lists `chrome-headless-shell` | flowcharts (the mermaid CLI draws through it) | Needed whenever a report needs a flowchart. Either browser passes. Ask the person to install Chrome, or follow the `chrome-headless-shell` option in `report-writing/references/visuals.md` |
 
+Also tell the person two shell habits that save hours: never `rm` with a glob in zsh (it
+waits for a confirmation nobody sees), and keep long scripts in files rather than typed
+into the terminal.
+
 ### 3. The analysis repository
 
 - The current folder is the repository named in the Profile (**Evidence repository**).
@@ -73,8 +77,8 @@ Run each and read the result. Do not install anything without asking.
 - `AGENTS.md` exists in the repository's top folder and has a completed Analysis Profile:
   no placeholder text, no empty value, and **every row** in the plugin's
   `AGENTS.example.md` Profile is present (compare the row names; a copy made before a plugin
-  update can lack newer rows such as **Naming conventions**, **Data sources** and
-  **Experiment method**). If a row is missing, show the person the row from the example
+  update can lack newer rows such as **Naming conventions**, **Data sources**,
+  **Experiment method**, **Number order** and **Known terms**). If a row is missing, show the person the row from the example
   with your recommended value and ask them to add it through a pull request before the
   Profile is used.
   - If `AGENTS.md` is missing: tell the person what it is (the team's rules and settings,

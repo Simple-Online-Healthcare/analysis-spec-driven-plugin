@@ -40,6 +40,8 @@
 | Length | Target 1,500 words for the main report. Hard maximum 2,000 words. Counted only with the `report-writing` skill's `scripts/count_words.py`; that script defines what counts. This row is the only place the limit is set. |
 | Reading time | Up to about 10 minutes of reading plus about 2 for the visuals. 12 minutes at most. |
 | Minimum visuals | 1 per report (a chart or a flowchart; a table alone does not count) |
+| Number order | Where the percentage and its count go. Example: percentage first in headlines and summary bullets ("23% (412 of 1,830)"), count first in the body ("412 of 1,830 (23%)"). A count always sits beside every percentage. With no row, count first. |
+| Known terms | Business terms the report's readers already know, used without explanation in the report and defined once in `methodology.md` or the domain context file. Example: the team's product and plan names. Anything not listed is explained at first use. |
 | Chart tooling | The plugin's shared chart module, `report-writing/scripts/charts.py` (matplotlib, see `requirements.txt`), copied into each analysis folder. It writes the published PNG directly; chart images are generated on demand and not committed (only each chart's `.data.json`). Flowcharts: mermaid via `npx`. |
 | Roadmap location | Optional. Where the team's roadmap lives, for example a Confluence page. Leave out if analyses are often not roadmap work; reports then show no roadmap column. |
 | Small-count handling | Decided per analysis in the Design phase and recorded in `methodology.md`. |
@@ -157,9 +159,14 @@ explicitly accepted by the user.
 
 - Do not claim a cause without a design that supports it. Describe an association as an
   association.
+- Do look for the why. A possible cause, from the analyst or the operator, is stated beside
+  the finding it explains as a labelled **Hypothesis**: what fits it, what the data cannot
+  show, and how it could be tested. An Implication that rests on a hypothesis says so. A
+  labelled hypothesis is not a claim of cause; one written as a finding or a certainty is.
 - Keep measured impact separate from potential opportunity. Never invent recovered
   revenue, retained customers or an improvement that was not measured.
-- Recommend only actions connected to demonstrated findings or stated uncertainties.
+- Recommend only actions connected to demonstrated findings, labelled hypotheses or stated
+  uncertainties.
 - A label, headline or chart title claims no more than was measured. A missing record is
   reported as missing, not as a confirmed failure.
 - A report names no owners, leads or teams as decision makers, even as proposals.
@@ -252,14 +259,17 @@ non-technical colleague and a technical colleague both understand it on the firs
 - **No jargon.** Jargon is any word or short phrase that only a specialist would know.
   It is prohibited. Use the plain word instead. If a technical term cannot be avoided,
   explain it in brackets the first time it appears. Common swaps are listed in
-  `skills/report-writing/references/plain-writing.md`.
+  `skills/report-writing/references/plain-writing.md`. Terms in the Profile's **Known
+  terms** are not jargon for these readers: use them without explanation.
 - **Explain the implication.** Under every finding, write an **Implication** that says what
   the finding means for the business and what happens if nobody acts, or which decision it
   changes. Write it as if the reader missed why the finding matters. Do not repeat the
   finding in new words.
-- **Counts before percentages.** Give the real number and the total it comes from, for
-  example "412 of 1,830 customers". A count shows the whole group. A percentage hides how
-  many people stand behind it. A percentage may follow in brackets. Never give one alone.
+- **A count beside every percentage.** Give the real number and the total it comes from,
+  for example "412 of 1,830 customers". A count shows the whole group. A percentage hides
+  how many people stand behind it. Never give a percentage alone. The Profile's **Number
+  order** says which comes first where; with no row, the count comes first and the
+  percentage follows in brackets.
 - **No em dash.** Never use the em dash (the long dash that joins two phrases). It is a
   clear sign of machine-written text. Use a full stop, a comma, a colon or brackets.
 - **Plain sentences.** Short sentences, one idea each, in the active voice. Say what a

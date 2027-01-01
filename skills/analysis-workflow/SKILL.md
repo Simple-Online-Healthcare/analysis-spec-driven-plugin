@@ -7,8 +7,8 @@ tools: ["Read", "Write", "Edit", "Glob", "Grep", "Bash", "AskUserQuestion", "Tas
 # Analysis Workflow
 
 An analysis here goes: pin the question, settle the method with the user one decision at
-a time, run saved SQL, prove it re-runs, write for non-technical readers, get an
-independent review, hand over by PR.
+a time, run saved SQL, prove it re-runs, ask why with the operator, write for
+non-technical readers, get an independent review, hand over by PR.
 
 > **Authority:** `AGENTS.md` at the repo root holds the mandatory, blocking rules and the
 > **Analysis Profile**. This skill points to them rather than restating them.
@@ -88,9 +88,12 @@ Do this yourself, in the main thread. Pin down, with the user where needed:
   route is the default; any custom analysis is agreed in Design and carries its warnings.
 - **Roadmap.** If the Profile names a **Roadmap location**, record in `methodology.md`
   the name and exact wording of any item that covers or relates to this question.
+- **The operator's explanations.** Ask what the operator thinks is driving what they have
+  seen. Their view of why is often the best lead the analysis has (method rules, "Aim for
+  why, not only what"). Record each as a hypothesis in `methodology.md`, with who holds it.
 
-Write the question, decision, alternatives, what must be settled, scope, reader and stage
-at the top of `methodology.md`.
+Write the question, decision, alternatives, what must be settled, scope, reader, stage
+and the operator's hypotheses at the top of `methodology.md`.
 
 ---
 
@@ -103,6 +106,12 @@ queries that inform a decision (for example, row counts under each option, or ch
 what a field contains) are fine at this stage. Cite them as evidence in the question, and
 rerun anything you later report as a saved, commented statement in Run. Exploratory
 queries are not saved; list them under "Queries run but not kept" in `methodology.md`.
+
+**Hypotheses.** For each hypothesis from Frame, say whether the data can test it, and how.
+Where it can, offer the test as a Design question with its cost (for example a check of
+a field that would show whether the operator's explanation holds). Where it cannot, say what would be
+needed (a field the warehouse does not hold, a survey, an experiment) so it becomes a
+possible next step rather than a silent gap.
 
 **Which questions.** Only ones whose answer changes what gets measured or shown. Skip
 anything a definition of record or an earlier analysis already settles, and say which one
@@ -165,9 +174,20 @@ This design is what `method-reviewer` and `replay-verifier` check against.
 
 Follow `references/evidence-pack.md` for the file shapes.
 
-- Run the queries. Commit the SQL first, then save each statement **exactly as executed**
-  to `<topic>.sql`, with intent comments per `AGENTS.md` §9. Share a base CTE across
-  related queries in `study_base.sql`.
+Before each run, check every query against method rules §12 ("Before running").
+
+- Run the queries with the shared runner: copy `scripts/run_queries.py` into the analysis
+  folder (unedited, like `charts.py`) and write `run_config.py` from the template at the top
+  of the runner (cutoff, values read at run time, purposes, freshness queries, the Profile's
+  connection, role and warehouse). Each statement sits in `<topic>.sql` under a
+  `-- statement: <id>` header, **exactly as executed**, with intent comments per
+  `AGENTS.md` §9; a base shared by related queries goes in `study_base.sql`. Commit, then
+  run. The runner refuses uncommitted files and queries that read the current date, and
+  warns when a result has no final `ORDER BY`.
+- To add or change some statements, run only those topics
+  (`python <folder>/run_queries.py <topic> ...`); results that did not change keep their
+  version. Record each run in the version history. If `study_base.sql` changed, run every
+  topic instead: the runner refuses a partial run until the pack has one base.
 - Save each result to `<topic>_results.json`: aggregates only, with schema, row counts,
   query ID, SHA-256 of the SQL body, and the cutoff. No personal or record-level data. A
   re-run replaces the file in a new commit (the earlier version stays in Git history and
@@ -212,15 +232,35 @@ Never mark a result verified from reading the SQL alone.
 
 ---
 
+## Explain
+
+After Verify and before Write, look at the verified findings and ask why. In chat:
+
+1. For each main finding, propose the hypotheses the evidence points to, with what fits
+   each and what the data cannot show. Include the operator's from Frame and the result of
+   any test run for them.
+2. Ask the operator to confirm, reject or add their own. Their knowledge of the business
+   often explains what the data cannot.
+3. Where a quick saved query would test a hypothesis that matters to the decision, offer
+   it. Run it only if the operator agrees, then verify it like any other result.
+
+Do not pad. If no hypothesis is relevant to a finding, say so and move on; not every
+finding has one. Record the agreed hypotheses in `methodology.md`; they go beside their
+findings in the report.
+
+---
+
 ## Write
 
 Follow `report-writing` and `AGENTS.md` §12. Write the report from verified results only.
-Use plain words, give counts before percentages, never use an em dash, and write each
+Use plain words, give a count beside every percentage (in the Profile's Number order),
+never use an em dash, and write each
 Implication so it makes sense to someone who missed the point of the finding.
 
 - Lead with the finding that most changes the decision (`report-writing`, "Tell one
   coherent story").
-- Prioritise three or four consequential findings, each with an **Implication** line.
+- Prioritise three or four consequential findings, each with an **Implication** line, and
+  with the agreed **Hypothesis** lines beside the findings they explain (Explain).
 - Every measured value comes from its cited saved results version; design dates come
   from methodology or executed SQL. Every visual is rendered and inspected.
 - State the population, definitions and limits beside the claims they affect.
@@ -261,10 +301,17 @@ Record the verdicts and hashes in `evidence_index.md`.
   caveats for cases that cannot happen.
 - Record each issue not fixed in `evidence_index.md` under "Known limits".
 
-**Rounds.** On a re-review, give each checker its previous issue list. After two automatic
-rounds, stop rewriting and show the user what remains, grouped as blocking (High),
-required (Medium) and optional (Low), with any place two checkers contradict each other.
-Remaining High issues still block (`AGENTS.md` §8).
+**Rounds.** On a re-review, always give each checker its previous issue list, pasted into
+the request. A checker that answers "first review" on a re-review did not get the list:
+send it again with the list before acting on the result. After two automatic rounds, stop
+rewriting and show the user what remains, grouped as blocking (High), required (Medium)
+and optional (Low), with any place two checkers contradict each other. Remaining High
+issues still block (`AGENTS.md` §8).
+
+**Near the length limit.** When the report is within 5% of the Profile's maximum, tell
+`report-checker` and `writing-checker` so; each suggested rewrite then gives its word change
+(for example "+4 words"), and the fixes are applied together with one count afterwards
+rather than one trim loop per fix.
 
 **Recheck in proportion to the edit.** A wording change needs `report-checker` (meaning,
 executive read) and `writing-checker`. A chart change needs `report-checker` (visuals). A
@@ -323,10 +370,41 @@ The aim is that the next analysis gets it right first time.
 
 ---
 
+## Keeping the operator informed
+
+The operator cannot see tool calls, so silence looks like a hang.
+
+- Never go quiet for more than about two minutes. Before a long step (a query run, a
+  replay, a review round) say in one line what is running and what comes next. While it
+  runs, give a one-line status at each check ("replay running, 2 of 3 reviewers done").
+- Run reviewers and the replay in the background and check on them with a short wait, so
+  there is something to report between checks. Do not block on one long wait.
+- If a command may hang (it waits for input, a browser login, a lock), stop it, say what
+  happened and what you will try next. A Snowflake browser login that times out needs the
+  operator to approve it: ask, then retry.
+- When you resume after a gap, read the pack's state from Git (`git status`, `git log`)
+  before writing any file, so you build on what was committed rather than over it.
+
+## Working safely in the shell
+
+- No `rm` with a glob (`rm -f visuals/*`): zsh asks for confirmation and the command waits
+  for ever. Delete named files, or use `git rm`.
+- Write scripts and longer edits with the file tool, then run them in a short command.
+  Long heredocs in the terminal can echo back, leave the file empty or skip the next
+  command; check the file before relying on it.
+- Make edit scripts safe to run twice: check whether a change is already applied before
+  applying it, so a re-run after a partial failure does not stop on the first step.
+- Commit the derived-figures and render scripts with the SQL before each run (the shared
+  runner refuses otherwise). An uncommitted script edit lost in a stalled session has to be
+  rebuilt from its outputs.
+
+---
+
 ## Interactive only (v1)
 
-The human touchpoints are the destination confirmation at Start, the Design questions,
-Needs-human checks, High and Medium review issues, and the PR. Do not add approval gates
+The human touchpoints are the destination confirmation at Start, the operator's
+explanations in Frame, the Design questions, the hypotheses in Explain, Needs-human
+checks, High and Medium review issues, and the PR. Do not add approval gates
 between phases. Scheduled or unattended mode
 is not supported in v1: an unattended run cannot answer Design questions.
 

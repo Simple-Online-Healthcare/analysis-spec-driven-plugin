@@ -93,13 +93,20 @@ render in place and confirm with `git status` that no `.data.json` changed).
    usable period, has not been cut (`SKILL.md`, "Shorten without changing the answer").
    Measured impact is kept apart from potential opportunity.
 8. **Claims.** Flag any causal wording the evidence does not support, and any invented
-   impact, lift or revenue. Flag a statement that a measure rose or fell where the report
+   impact, lift or revenue. A labelled **Hypothesis** beside its finding is not a claim
+   beyond the evidence: check only that it is labelled, says what the data cannot show,
+   does not contradict the saved results, and that any Implication resting on it says so
+   ("If this is right, ..."). A main finding whose cause is an obvious open question, with
+   no hypothesis and no line saying the cause is unknown, is a Low suggestion, never more. Flag a statement that a measure rose or fell where the report
    does not say mix and seasonality were checked. Flag an experiment result that is not
    labelled standard or custom, or a custom result without its health warnings beside it.
 
 ## Re-review
 
-Check each earlier issue and mark it Fixed or Still open. Raise a new issue only for text
+If this is a re-review and no earlier issue list was supplied, say so on the first line
+of the output ("Re-review without the earlier list"), so the caller resends it. Check each
+earlier issue and mark it Fixed or Still open. When the caller says the report is near its
+length limit, give each suggested rewrite's word change. Raise a new issue only for text
 that changed, a High problem the earlier round missed, or new evidence. An issue marked
 Fixed stays closed unless the text changed again; a preference for other wording is not a
 reason to reopen it.
@@ -124,13 +131,15 @@ reason to reopen it.
   visual not mapped to exactly one results file, for example two files for the same
   statement with neither named in `evidence_index.md`); a ticket ID,
   colleague name, owner or identifier in the body; anonymous record-level entries or
-  sensitive free text; a causal claim the evidence cannot support; a label, headline or
+  sensitive free text; a causal claim the evidence cannot support (including a hypothesis
+  written as a finding or a certainty, or one that contradicts the saved results); a label, headline or
   chart title stronger than what was measured; a missing record presented as a confirmed
   failure; a roadmap status or commitment the roadmap does not support; cut evidence that
   would change the recommendation; the executive read fails, including a summary that
   omits or buries the finding that most changes the decision; a pie chart; bars for a
   measure over more than three contiguous periods; `render_visuals.py --check` failing.
-- **Medium:** required correction. Over the target but under the maximum; a lead chosen
+- **Medium:** required correction. Over the target but under the maximum; an Implication
+  that rests on a hypothesis without saying so; a lead chosen
   by size over decision relevance; definitions, caveats or footnotes inside a chart; a
   chart missing a title, subtitle, axis title with units or legend; gridlines or values
   printed on a chart; a chart whose form does not show the relationship its title claims;

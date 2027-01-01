@@ -456,3 +456,72 @@ recorded commitment is unchanged (`AGENTS.md` §7).
   stable names, the commit-before-run guard and the cited-only rule in one place.
 - Older packs copied `charts.py` 1.0.0, whose `--check` still needs the images; they
   keep their committed images until they are brought to the new rule.
+
+---
+
+## Why, not only what; a shared runner; and a review loop on Confluence (December 2026)
+
+### Observations
+
+1. **The analysis stopped at what happened.** The operator's explanation of why patients
+   stopped paying had nowhere to go. Written into an Implication it read as a claim beyond
+   the evidence, and two checkers graded it High, so the PR gate could not pass.
+2. **Fixed writing rules fought the reader.** The operator asked to lead with percentages,
+   so counts-first became a recorded departure, and every writing round raised the order.
+   Terms every reader knew (plan names, the retention measure) had to be defined, and the
+   operator deleted the definitions.
+3. **Avoidable re-runs.** One replay failed on an event read with no end bound, one on a
+   value read at run time without saying so, and one on rows that tied and swapped order.
+   An offer end date came from a single field rather than daily activity and was wrong;
+   the operator caught it. A "this will grow" claim rested on one day, and a later saved
+   series showed a short spike. Adding three topics re-ran all of them, and live data moved
+   thirteen others.
+4. **Silence looked like a hang.** Waits on reviewers and a shell command that asked for a
+   confirmation nobody could see left the operator asking whether the work was stuck,
+   three times. Uncommitted script edits were lost after a stall and rebuilt from their
+   outputs. Long terminal heredocs left files empty.
+5. **Review rounds repeated themselves.** Checkers were not always given their previous
+   issue list, treated re-reviews as first reviews, and raised the same issues again. Near
+   the word limit, each fix was trimmed separately.
+6. **The Confluence review worked but was improvised.** Reading inline comments with their
+   anchors, replying to each, and copying the operator's own page edits back to the report
+   (proved by a line diff with no differences) were done with temporary scripts.
+
+### Correct pattern
+
+- Aim for why. The workflow asks the operator for their explanations in Frame, says in
+  Design which the data can test, and proposes hypotheses after Verify for the operator to
+  confirm, reject or add to. Each sits beside its finding as a labelled **Hypothesis**:
+  what fits it, what the data cannot show, how it could be tested. No padding: a finding
+  without a relevant hypothesis needs none. Only a hypothesis written as a finding or
+  certainty, or one that contradicts the evidence, is High.
+- The Profile sets the order of a percentage and its count, and lists the terms readers
+  know. A count always sits beside every percentage.
+- Before running: event reads end at the cutoff, run-time values are declared, results are
+  fully ordered, event dates are measured from daily activity, compared groups cover the
+  same dates, trend claims rest on a saved series, and only changed topics are re-run.
+- One shared query runner enforces the commit guard and the static checks.
+- Never wait silently; give a one-line status. Resend a checker's previous list if it
+  reports a first review. Near the word limit, rewrites carry their word change.
+- The Confluence review loop is a documented sequence with a helper script.
+
+### Plugin actions taken
+
+| File | Change |
+|---|---|
+| `skills/report-writing/references/report-template.md`, `skills/report-writing/SKILL.md` | Finding block: Finding, Hypothesis (where relevant), Implication; "Aim for why, not only what" |
+| `skills/analysis-workflow/SKILL.md` | Frame asks for the operator's explanations; Design says what can be tested; new Explain phase; Run uses the shared runner and partial runs; "Keeping the operator informed"; "Working safely in the shell"; review rounds resend missing lists; word changes near the limit |
+| `skills/analysis-workflow/references/method-rules.md` | Opening "Aim for why"; hypotheses labelled (section 7); new section 12 "Before running" |
+| `agents/method-reviewer.md`, `agents/report-checker.md`, `agents/writing-checker.md` | Hypothesis severity; before-running checks; Profile number order (order is Low) and known terms; re-review without the earlier list is reported |
+| `AGENTS.example.md`, `skills/report-writing/references/plain-writing.md` | Profile rows **Number order** and **Known terms**; §7 looks for the why; §12 "A count beside every percentage" |
+| `skills/analysis-workflow/scripts/run_queries.py` | New shared runner 1.0.0, configured by a pack's `run_config.py` |
+| `skills/report-writing/scripts/confluence_page.py`, `references/confluence-publish.md` | New helper and "Review on Confluence" section |
+| `skills/analysis-setup/SKILL.md` | New Profile rows in the row check; two shell habits |
+| `tests/test_run_queries.py`, `tests/test_confluence_page.py`, `tests/test_plugin_contract.py`, `tests/review-cases.md` | Tests and cases for all of the above |
+
+### Open
+
+- The runner's `ORDER BY` check is a warning based on keyword positions, not a SQL parser.
+- `confluence_page.py` covers the markdown the template uses (headings, paragraphs, bold,
+  italics, code, links, lists, tables, images); anything else needs checking on the page.
+- Not yet used on a new analysis.

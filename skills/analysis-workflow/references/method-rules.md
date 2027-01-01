@@ -4,6 +4,12 @@ Generic rules for designing and checking a descriptive analysis. `method-reviewe
 the design and SQL against these. Domain specifics (what counts as a repeat order, a
 customer, a completed purchase) belong in the domain context file, not here.
 
+**Aim for why, not only what.** The analysis should get closer to why something happened,
+not only show what happened. Ask what would explain each main finding, test what the data
+can test, and state the rest as labelled hypotheses beside the finding (section 7). A
+hypothesis is welcome; presenting one as a finding, a cause or a certainty is not. Not
+every finding has a relevant hypothesis, and none should be invented to fill a gap.
+
 ## 1. State the study, completely
 
 Every analysis states, in `methodology.md`:
@@ -86,7 +92,8 @@ Keep these apart and label each:
 1. a business rule (with provenance, for example a stated operating rule and its date),
 2. a model classification,
 3. an observed record,
-4. a hypothesis,
+4. a hypothesis (a possible explanation, labelled "Hypothesis:" beside the finding it
+   explains, with what fits it, what the data cannot show and how it could be tested),
 5. an unverified assumption.
 
 Record the provenance of a user-supplied rule in working notes. Do not erase it because
@@ -159,3 +166,34 @@ plugin, not here. Call `$cro-experiment-analysis`; it runs the health check
 
 If the `cro-squad` plugin is not installed, say so, do not rebuild the method by hand, and ask
 the user how to proceed.
+
+## 12. Before running
+
+Check each saved query against this list before it runs. Each item cost a re-run when it
+was missed.
+
+- **Every event read ends at the cutoff.** A read of an event log or history table with no
+  upper time bound counts events after the cutoff, and a replay later finds different rows.
+- **Values read as they stand at run time are declared.** A status, flag or lookup that has
+  no history (current order state, latest fee status, a model rebuilt every day) is listed
+  in the results file under the cutoff's values read at run time, with the cutoff-bounded
+  measure used where one can be built.
+- **Rows come back in one order.** Every saved result ends with a full `ORDER BY` whose last
+  key is unique for the row, so tied rows cannot swap order between runs.
+- **Dates of real-world events are checked against the data.** The start and end of an
+  offer, a launch or an outage come from an authoritative record of the event where one
+  exists (a configuration, a schedule, a change log), cited in `methodology.md`. Check them
+  against activity by day (for example orders per day), saved as a query. Where no record
+  exists, use the activity and say what it cannot show: an offer can be live before its
+  first order and after its last. Never take the dates from a single field such as the
+  latest date a record was seen.
+- **Compared groups cover the same dates.** Where one group exists only in part of the
+  period (for example joiners during an offer), compare it with the others over the same
+  dates as well, or state the difference beside the comparison.
+- **A trend needs a series.** A claim that something grows, falls, builds up or will
+  continue needs a saved series over time (several points before and after), not one day's
+  value.
+- **Re-run only what changed.** When new statements are added, run those (with the base)
+  rather than every topic, so results that did not change are not disturbed by live data.
+  The exception is a change to `study_base.sql`: then every topic that uses it is re-run,
+  so the pack has one base (evidence pack, "One base per pack").
