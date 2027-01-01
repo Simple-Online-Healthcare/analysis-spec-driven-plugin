@@ -110,9 +110,10 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(warnings, [])
         _, warnings = self.runner.static_problems("x", "create temporary table s as select 1")
         self.assertEqual(warnings, [])
-        # An apostrophe in an intent comment must not hide the SQL after it.
+        # One apostrophe in an intent comment must not pair with a later string literal and
+        # hide the SQL between them (the earlier two-pass stripping did).
         errors, warnings = self.runner.static_problems(
-            "x", "-- Customers' first order, don't count refunds\nselect a from t\nwhere d < current_date\norder by a")
+            "x", "-- Customers' first order\nselect a from t\nwhere d < current_date and s = 'x'\norder by a")
         self.assertTrue(errors)
         self.assertEqual(warnings, [])
 
@@ -145,13 +146,17 @@ class RunnerTests(unittest.TestCase):
         with mock.patch.dict(os.environ, bad):
             self.assertEqual(len(self.runner.committed_revision(self.pack)), 40)
 
+    @unittest.skipUnless(HAVE_GIT, "git not installed")
     def test_git_failure_is_a_readable_error(self):
-        # Not a Git repository: a RunError with Git's message, not a traceback.
-        env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(Path(self.tmp.name).resolve().parent))
+        # Not a Git repository: a RunError with Git's message, not a traceback. Start from the
+        # runner's cleaned environment, so inherited repository locations stay removed.
+        env = dict(self.runner.git_env(), GIT_CEILING_DIRECTORIES=str(Path(self.tmp.name).resolve().parent))
         with mock.patch.object(self.runner, "git_env", return_value=env), \
                 self.assertRaises(self.runner.RunError) as caught:
             self.runner.committed_revision(self.pack)
         self.assertIn("failed", str(caught.exception))
+
+    def test_missing_git_is_a_readable_error(self):
         with mock.patch.object(self.runner.subprocess, "run", side_effect=FileNotFoundError), \
                 self.assertRaises(self.runner.RunError) as caught:
             self.runner.git(self.pack, "status")

@@ -8,7 +8,8 @@ from --email or ATLASSIAN_EMAIL; base URL from --base or CONFLUENCE_BASE_URL, en
     python3 confluence_page.py comments --page <id>           # inline and footer comments
     python3 confluence_page.py diff --page <id> --markdown report.md [--sources "<html>"]
                                                                # exit 1 on differences
-    python3 confluence_page.py update --page <id> --storage page.xhtml  # REST, storage format
+    python3 confluence_page.py update --page <id> --storage page.xhtml --expect <fingerprint>
+                                              # REST, storage format; refuses if the page changed
     python3 confluence_page.py reply --comment <id> --text "..."       # inline-comment reply
 
 `to-storage` writes the Confluence storage format for the report body (the "# " title
@@ -21,6 +22,7 @@ copied back to the report and confirmed with zero differences.
 import argparse
 import base64
 import difflib
+import hashlib
 import html
 import json
 import os
@@ -136,6 +138,11 @@ def markdown_text_lines(markdown, images=None, sources=None):
     return storage_text_lines(storage)
 
 
+def fingerprint(storage):
+    """Identifies the page body that `diff` compared; `update` refuses if it has changed."""
+    return hashlib.sha256(storage.encode("utf-8")).hexdigest()
+
+
 def text_diff(page_lines, report_lines):
     return list(difflib.unified_diff(report_lines, page_lines, "report", "page", lineterm="", n=0))
 
@@ -217,9 +224,16 @@ class Confluence:
                 path = f"/api/v2/pages/{page}/{kind}?body-format=storage&limit=100&cursor={urllib.parse.quote(cursor[0])}" if cursor else None
         return found
 
-    def update(self, page, storage, message=""):
-        """Replace the body, keeping title, space, parent and status. A draft stays version 1."""
+    def update(self, page, storage, expect, message=""):
+        """Replace the body, keeping title, space, parent and status. A draft stays version 1.
+
+        `expect` is the fingerprint `diff` printed. A draft keeps version 1 however often it
+        is edited, so the body itself is compared: if anyone saved the page since `diff`, stop.
+        """
         current = self.page(page)
+        if fingerprint(current["body"]["storage"]["value"]) != expect:
+            raise ConfluenceError(409, "the page changed after diff was run; run diff again and copy "
+                                       "any edits back to the report before updating")
         status = current.get("status", "current")
         version = 1 if status == "draft" else current["version"]["number"] + 1
         body = {"id": str(page), "status": status, "title": current["title"],
@@ -267,6 +281,7 @@ def main(argv=None):
     change = sub.add_parser("update")
     change.add_argument("--page", required=True)
     change.add_argument("--storage", required=True, help="storage-format body from to-storage")
+    change.add_argument("--expect", required=True, help="the page fingerprint printed by diff")
     change.add_argument("--message", default="")
     answer = sub.add_parser("reply")
     answer.add_argument("--comment", required=True)
@@ -293,14 +308,17 @@ def run_network(args, api):
             print(f"[{row['id']}] {row['status']} | on: {row['anchor']!r}\n    {row['comment']}")
         return 0
     if args.command == "diff":
-        page = storage_text_lines(api.page_storage(args.page))
+        storage = api.page_storage(args.page)
+        page = storage_text_lines(storage)
         report = markdown_text_lines(Path(args.markdown).read_text(encoding="utf-8"),
                                      parse_images(args.image), args.sources)
         lines = text_diff(page, report)
         print("\n".join(lines) if lines else "No differences: the report matches the page.")
+        print(f"page fingerprint: {fingerprint(storage)}")
         return 1 if lines else 0
     if args.command == "update":
-        result = api.update(args.page, Path(args.storage).read_text(encoding="utf-8"), args.message)
+        result = api.update(args.page, Path(args.storage).read_text(encoding="utf-8"), args.expect,
+                            args.message)
         print(f"updated page {args.page}, version {result.get('version', {}).get('number')}")
         return 0
     if args.command == "reply":

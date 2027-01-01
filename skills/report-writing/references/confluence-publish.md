@@ -138,11 +138,12 @@ themselves. `scripts/confluence_page.py` covers each step; run it through
 4. **Update the page.** First run `confluence_page.py diff --page <id> --markdown
    <report>` (with the same `--sources` used to build the page). If it shows changes made
    on the page since the last update, follow step 6 before going on, or they are lost.
-   Then `confluence_page.py to-storage <report> <out> --image <path>=<name>` builds the
-   body in **storage format** (`<ac:image>`, `<ri:attachment>`). Storage format is not what
+   Note the page fingerprint it prints. Then `confluence_page.py to-storage <report> <out>
+   --image <path>=<name>` (with the same `--sources`) builds the body in **storage format** (`<ac:image>`, `<ri:attachment>`). Storage format is not what
    the Atlassian MCP's update tool takes (it takes its own HTML or markdown; see
    `getContentFormatGuide`), so send it with `confluence_page.py update --page <id>
-   --storage <out>`, which uses the REST API (`PUT /api/v2/pages/<id>` with
+   --storage <out> --expect <fingerprint>`. It refuses if the page changed after `diff`
+   (anyone saved it in between), so an edit cannot be overwritten. It uses the REST API (`PUT /api/v2/pages/<id>` with
    `body.representation` `storage`) and keeps the page's title, space, parent and status.
    Upload changed images under new filenames before the update (a body that points at a
    missing attachment shows "Preview unavailable"). A draft accepts only version 1 on

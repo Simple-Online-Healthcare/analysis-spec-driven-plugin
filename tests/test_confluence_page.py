@@ -131,16 +131,27 @@ class ConfluencePageTests(unittest.TestCase):
         self.assertTrue(calls[1][1].startswith("/api/v2/pages/9/inline-comments"))
 
     def test_update_keeps_the_page_and_draft_version(self):
-        draft = {"status": "draft", "title": "T", "spaceId": "s", "parentId": "p", "version": {"number": 1}}
+        old = {"storage": {"value": "<p>old</p>"}}
+        draft = {"status": "draft", "title": "T", "spaceId": "s", "parentId": "p", "version": {"number": 1},
+                 "body": old}
+        seen = self.cp.fingerprint("<p>old</p>")
         api, calls = self.api([draft, {"version": {"number": 1}}])
-        api.update("9", "<p>x</p>")
+        api.update("9", "<p>x</p>", seen)
         body = calls[-1][2]
         self.assertEqual((calls[-1][0], body["version"]["number"], body["status"]), ("PUT", 1, "draft"))
         self.assertEqual(body["body"], {"representation": "storage", "value": "<p>x</p>"})
         published = dict(draft, status="current", version={"number": 4})
         api, calls = self.api([published, {}])
-        api.update("9", "<p>x</p>")
+        api.update("9", "<p>x</p>", seen)
         self.assertEqual(calls[-1][2]["version"]["number"], 5)
+
+    def test_update_refuses_when_the_page_changed_after_diff(self):
+        edited = {"status": "draft", "title": "T", "spaceId": "s", "version": {"number": 1},
+                  "body": {"storage": {"value": "<p>edited by the operator</p>"}}}
+        api, calls = self.api([edited])
+        with self.assertRaises(self.cp.ConfluenceError):
+            api.update("9", "<p>x</p>", self.cp.fingerprint("<p>old</p>"))
+        self.assertEqual([c[0] for c in calls], ["GET"])
 
     def test_base_url_must_be_https(self):
         with self.assertRaises(SystemExit):
